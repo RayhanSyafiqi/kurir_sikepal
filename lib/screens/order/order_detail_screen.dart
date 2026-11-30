@@ -174,8 +174,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
 
     final ImagePicker picker = ImagePicker();
-    final XFile? picked =
-        await picker.pickImage(source: source, imageQuality: 70);
+    // ✅ PERBAIKAN: Tambahkan maxWidth, maxHeight, dan turunkan quality
+    final XFile? picked = await picker.pickImage(
+      source: source,
+      imageQuality: 50, // Kompres 50%
+      maxWidth: 1080, // Batasi lebar
+      maxHeight: 1080, // Batasi tinggi
+    );
+
     if (picked == null) return;
 
     setState(() => _saving = true);
