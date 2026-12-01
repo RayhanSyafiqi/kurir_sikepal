@@ -161,7 +161,7 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
                   child: _methodButton(
                     icon: Icons.payments_rounded,
                     label: 'CASH',
-                    subtitle: 'Bayar tunai',
+                    subtitle: 'Tunai + foto bukti',
                     color: const Color(0xFF2E7D32),
                     onTap: () => Navigator.pop(ctx, 'CASH'),
                   ),
@@ -171,7 +171,7 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
                   child: _methodButton(
                     icon: Icons.account_balance_rounded,
                     label: 'TRANSFER',
-                    subtitle: 'Upload bukti',
+                    subtitle: 'Transfer + foto bukti',
                     color: const Color(0xFF1976D2),
                     onTap: () => Navigator.pop(ctx, 'TRANSFER'),
                   ),
@@ -186,11 +186,8 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
 
     if (method == null) return;
 
-    if (method == 'CASH') {
-      await _setPaidCash();
-    } else {
-      await _pickAndUploadProofTransfer();
-    }
+    // ✅ CASH maupun TRANSFER wajib foto / upload bukti pembayaran
+    await _pickAndUploadProof(method);
   }
 
   Widget _methodButton({
@@ -239,25 +236,12 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
     );
   }
 
-  Future<void> _setPaidCash() async {
-    setState(() => _saving = true);
-    try {
-      await ExtraOrderService.updatePayment(
-        _order!.id,
-        paymentStatus: 'PAID',
-        paymentMethod: 'CASH',
-      );
-      await _load();
-      _snack('Ditandai lunas (CASH)');
-    } catch (e) {
-      _snack('Gagal: $e');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _pickAndUploadProofTransfer() async {
-    final picked = await ImagePickerHelper.pickImage(context);
+  Future<void> _pickAndUploadProof(String method) async {
+    final isCash = method == 'CASH';
+    final picked = await ImagePickerHelper.pickImage(
+      context,
+      title: isCash ? 'Bukti Pembayaran Cash' : 'Bukti Pembayaran Transfer',
+    );
     if (picked == null) return;
 
     setState(() => _saving = true);
@@ -265,7 +249,7 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
       final raw = await picked.readAsBytes();
       final stamped = await ImageStamp.addTimestamp(
         raw,
-        label: 'BUKTI TRANSFER (EXTRA)',
+        label: isCash ? 'BUKTI CASH (EXTRA)' : 'BUKTI TRANSFER (EXTRA)',
       );
 
       if (stamped.length > 2 * 1024 * 1024) {
@@ -277,11 +261,13 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
       await ExtraOrderService.updatePayment(
         _order!.id,
         paymentStatus: 'PAID',
-        paymentMethod: 'TRANSFER',
+        paymentMethod: method,
         paymentProof: b64,
       );
       await _load();
-      _snack('Bukti transfer terkirim');
+      _snack(isCash
+          ? 'Lunas (CASH) • bukti terkirim'
+          : 'Lunas (TRANSFER) • bukti terkirim');
     } catch (e) {
       _snack('Gagal: $e');
     } finally {
@@ -304,7 +290,7 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: const Color(0xFFF6F7FB),
       body: Column(
         children: [
           YellowHeader(
@@ -358,6 +344,13 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0F1F2937),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                ),
+              ],
             ),
             child: Row(
               children: [
@@ -599,6 +592,13 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F1F2937),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -70,7 +70,7 @@ class HomeSummaryCard extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFFFC107), Color(0xFFFFB300)],
+          colors: [Color(0xFFFFCA28), Color(0xFFFFB300), Color(0xFFFFA000)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),

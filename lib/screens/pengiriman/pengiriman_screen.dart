@@ -12,6 +12,8 @@ import '../store_detail/store_detail_screen.dart';
 import '../home/widgets/pengiriman_summary_card.dart';
 import '../home/widgets/store_summary_card.dart';
 import '../../widgets/yellow_header.dart';
+import '../../widgets/loading_state.dart';
+import '../../widgets/date_nav_bar.dart';
 import '../order/create_order_sheet.dart';
 import '../order/extra_order_sheet.dart';
 
@@ -102,32 +104,6 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
     }
   }
 
-  // ✅ BARU: buka date picker
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(now.year - 2),
-      lastDate: now, // tidak bisa pilih tanggal masa depan
-    );
-    if (picked != null && !_isSameDay(picked, _selectedDate)) {
-      setState(() => _selectedDate = picked);
-      _load();
-    }
-  }
-
-  // ✅ BARU: geser tanggal ±1 hari (tidak bisa lewat hari ini)
-  void _changeDate(int days) {
-    final next = _selectedDate.add(Duration(days: days));
-    final now = DateTime.now();
-    final tomorrow =
-        DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
-    if (!next.isBefore(tomorrow)) return;
-    setState(() => _selectedDate = next);
-    _load();
-  }
-
   Order? _findTodayOrderForStore(String storeId) {
     for (final order in _todayOrders) {
       if (order.store?.id == storeId) return order;
@@ -193,11 +169,12 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
         decoration: const BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
+            topLeft: Radius.circular(28),
+            topRight: Radius.circular(28),
           ),
         ),
-        padding: const EdgeInsets.all(AppSizes.lg),
+        padding: const EdgeInsets.fromLTRB(
+            AppSizes.lg, AppSizes.md, AppSizes.lg, AppSizes.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -294,8 +271,27 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
           ),
           child: Column(
             children: [
-              Icon(icon, color: color, size: 36),
-              const SizedBox(height: 10),
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [color.withOpacity(0.85), color],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: color.withOpacity(0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Icon(icon, color: Colors.white, size: 30),
+              ),
+              const SizedBox(height: 12),
               Text(
                 label,
                 textAlign: TextAlign.center,
@@ -321,93 +317,12 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
     );
   }
 
-  // ✅ BARU: UI filter tanggal
-  Widget _buildDateFilter() {
-    final isToday = _isSameDay(_selectedDate, DateTime.now());
-    return Padding(
-      padding:
-          const EdgeInsets.fromLTRB(AppSizes.lg, AppSizes.md, AppSizes.lg, 0),
-      child: Row(
-        children: [
-          _dateNavBtn(Icons.chevron_left, () => _changeDate(-1)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              child: InkWell(
-                onTap: _pickDate,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.calendar_today_rounded,
-                          size: 16, color: Color(0xFFB78600)),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          isToday
-                              ? 'Hari Ini • ${_formatDate(_selectedDate)}'
-                              : _formatDate(_selectedDate),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1F2937),
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          _dateNavBtn(
-              Icons.chevron_right, isToday ? null : () => _changeDate(1)),
-        ],
-      ),
-    );
-  }
-
-  Widget _dateNavBtn(IconData icon, VoidCallback? onTap) {
-    final enabled = onTap != null;
-    return Material(
-      color: enabled ? Colors.white : const Color(0xFFF3F4F6),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
-          ),
-          child: Icon(
-            icon,
-            color: enabled ? const Color(0xFF1F2937) : const Color(0xFFD1D5DB),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isToday = _isSameDay(_selectedDate, DateTime.now());
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: const Color(0xFFF6F7FB),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(80),
         child: YellowHeader(
@@ -418,7 +333,7 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const LoadingState()
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
@@ -426,7 +341,13 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                 padding: const EdgeInsets.only(bottom: 100),
                 children: [
                   // ✅ BARU: filter tanggal di paling atas
-                  _buildDateFilter(),
+                  DateNavBar(
+                    selectedDate: _selectedDate,
+                    onChanged: (d) {
+                      setState(() => _selectedDate = d);
+                      _load();
+                    },
+                  ),
                   const SizedBox(height: AppSizes.md),
                   PengirimanSummaryCard(
                     user: _user,
@@ -498,11 +419,11 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
               onPressed: _onFabPressed,
               backgroundColor: const Color(0xFFFF7043),
               foregroundColor: Colors.white,
-              elevation: 4,
-              icon: const Icon(Icons.add),
+              elevation: 6,
+              icon: const Icon(Icons.add_rounded),
               label: const Text(
                 'Buat Order',
-                style: TextStyle(fontWeight: FontWeight.w700),
+                style: TextStyle(fontWeight: FontWeight.w800),
               ),
             )
           : null,
@@ -520,12 +441,23 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFC107).withOpacity(0.15),
-              borderRadius: BorderRadius.circular(10),
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFCA28), Color(0xFFFFA000)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFA000).withOpacity(0.3),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-            child: Icon(icon, size: 18, color: const Color(0xFFB78600)),
+            child: Icon(icon, size: 18, color: Colors.white),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -535,9 +467,9 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1F2937),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF111827),
                     letterSpacing: 0.4,
                   ),
                 ),
@@ -629,7 +561,13 @@ class _ProgressPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1F2937).withOpacity(0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -638,7 +576,8 @@ class _ProgressPill extends StatelessWidget {
             height: 18,
             child: CircularProgressIndicator(
               value: ratio,
-              strokeWidth: 2.5,
+              strokeWidth: 3,
+              strokeCap: StrokeCap.round,
               backgroundColor: const Color(0xFFE5E7EB),
               valueColor:
                   const AlwaysStoppedAnimation<Color>(Color(0xFF16A34A)),
@@ -679,12 +618,17 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF3F4F6),
+              padding: const EdgeInsets.all(26),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    const Color(0xFFFFC107).withOpacity(0.18),
+                    const Color(0xFFFF7043).withOpacity(0.10),
+                  ],
+                ),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 40, color: const Color(0xFF9CA3AF)),
+              child: Icon(icon, size: 44, color: const Color(0xFFFFA000)),
             ),
             const SizedBox(height: 16),
             Text(

@@ -52,8 +52,23 @@ class PengirimanSummaryCard extends StatelessWidget {
     final selisih = totalQty - totalShippedProducts;
 
     return Container(
-      color: const Color(0xFFFFC107),
-      padding: const EdgeInsets.all(AppSizes.lg),
+      margin: const EdgeInsets.fromLTRB(AppSizes.lg, 0, AppSizes.lg, 0),
+      padding: const EdgeInsets.all(AppSizes.md + 2),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFCA28), Color(0xFFFFB300), Color(0xFFFFA000)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFA000).withValues(alpha: 0.30),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
       child: Column(
         children: [
           Row(
@@ -122,20 +137,41 @@ class PengirimanSummaryCard extends StatelessWidget {
                     runSpacing: 8,
                     children: sortedEntries.map((e) {
                       return Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.fromLTRB(12, 5, 5, 5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF9FAFB),
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                          color: const Color(0xFFFFF8E1),
+                          border: Border.all(color: const Color(0xFFFFE082)),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Text(
-                          '${e.key}: ${e.value}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF4B5563),
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              e.key,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF4B5563),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFB300),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '${e.value}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       );
                     }).toList(),
@@ -196,7 +232,14 @@ class PengirimanSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSizes.md),
       decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg)),
+          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF7A4F00).withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -204,16 +247,21 @@ class PengirimanSummaryCard extends StatelessWidget {
               style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
-                  color: Colors.grey)),
+                  color: Color(0xFF9CA3AF),
+                  letterSpacing: 0.4)),
           const SizedBox(height: 8),
           Text('$current / $total $suffix',
               style: TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w800, color: color)),
           const SizedBox(height: 8),
-          LinearProgressIndicator(
-              value: pct,
-              color: color,
-              backgroundColor: color.withOpacity(0.1)),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+                value: pct,
+                minHeight: 6,
+                color: color,
+                backgroundColor: color.withOpacity(0.1)),
+          ),
         ],
       ),
     );
@@ -224,7 +272,14 @@ class PengirimanSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSizes.md),
       decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg)),
+          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF7A4F00).withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -232,7 +287,8 @@ class PengirimanSummaryCard extends StatelessWidget {
               style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
-                  color: Colors.grey)),
+                  color: Color(0xFF9CA3AF),
+                  letterSpacing: 0.4)),
           const SizedBox(height: 8),
           Text('${percentage.toStringAsFixed(1)}%',
               style: const TextStyle(
@@ -240,10 +296,14 @@ class PengirimanSummaryCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF00BCD4))),
           const SizedBox(height: 8),
-          LinearProgressIndicator(
-              value: percentage / 100,
-              color: const Color(0xFF00BCD4),
-              backgroundColor: const Color(0xFF00BCD4).withOpacity(0.1)),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+                value: (percentage / 100).clamp(0.0, 1.0),
+                minHeight: 6,
+                color: const Color(0xFF00BCD4),
+                backgroundColor: const Color(0xFF00BCD4).withOpacity(0.1)),
+          ),
         ],
       ),
     );
@@ -260,8 +320,7 @@ class PengirimanSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
       decoration: BoxDecoration(
         color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [

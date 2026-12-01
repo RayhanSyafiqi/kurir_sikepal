@@ -181,9 +181,16 @@ class _ProdukTabState extends State<ProdukTab> {
       padding: const EdgeInsets.all(AppSizes.md + 2),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFFC107), Color(0xFFFFB300)],
+          colors: [Color(0xFFFFCA28), Color(0xFFFFB300), Color(0xFFFFA000)],
         ),
         borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x4DFFA000),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -241,6 +248,13 @@ class _ProdukTabState extends State<ProdukTab> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F1F2937),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Row(
         children: [

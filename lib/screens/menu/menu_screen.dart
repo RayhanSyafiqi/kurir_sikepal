@@ -7,6 +7,7 @@ import '../../widgets/yellow_header.dart';
 import '../../routes/app_routes.dart';
 import '../transactions/transactions_screen.dart';
 import '../profile/profile_screen.dart';
+import '../../core/constants/app_colors.dart';
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
@@ -62,7 +63,7 @@ class _MenuScreenState extends State<MenuScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: AppColors.background,
       body: Column(
         children: [
           YellowHeader(
@@ -76,15 +77,28 @@ class _MenuScreenState extends State<MenuScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _profileCard(),
-                  const SizedBox(height: AppSizes.lg),
-                  const Text(
-                    'MENU KURIR',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF6B7280),
-                      letterSpacing: 1,
-                    ),
+                  const SizedBox(height: AppSizes.xl),
+                  Row(
+                    children: [
+                      Container(
+                        width: 4,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          gradient: AppColors.accentGradient,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'MENU KURIR',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSizes.md),
                   _menuGrid(),
@@ -120,26 +134,18 @@ class _MenuScreenState extends State<MenuScreen> {
       padding: const EdgeInsets.all(AppSizes.lg),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            // ignore: deprecated_member_use
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppSizes.radiusXl + 2),
+        boxShadow: AppColors.softShadow,
       ),
       child: Row(
         children: [
           Container(
-            width: 56,
-            height: 56,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFFFFC107), Color(0xFFFFB300)],
-              ),
-              shape: BoxShape.circle,
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              gradient: AppColors.brandGradient,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: AppColors.glow(AppColors.brandAmber),
             ),
             alignment: Alignment.center,
             child: Text(
@@ -147,51 +153,63 @@ class _MenuScreenState extends State<MenuScreen> {
                   ? _user!.firstName[0].toUpperCase()
                   : '?',
               style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
+                fontSize: 26,
+                fontWeight: FontWeight.w900,
                 color: Colors.white,
               ),
             ),
           ),
-          const SizedBox(width: AppSizes.md),
+          const SizedBox(width: AppSizes.lg),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   _user?.name ?? '-',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF111827),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   _user?.email ?? '-',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF6B7280),
+                    color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
+                    horizontal: 10,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3E0),
-                    borderRadius: BorderRadius.circular(6),
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
-                    'KURIR',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFE65100),
-                      letterSpacing: 0.5,
-                    ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.verified_rounded,
+                          size: 12, color: Color(0xFFE65100)),
+                      SizedBox(width: 4),
+                      Text(
+                        'KURIR',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFE65100),
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -266,7 +284,7 @@ class _MenuScreenState extends State<MenuScreen> {
         crossAxisCount: 3,
         crossAxisSpacing: AppSizes.md,
         mainAxisSpacing: AppSizes.md,
-        childAspectRatio: 0.85,
+        childAspectRatio: 0.9,
       ),
       itemCount: items.length,
       itemBuilder: (_, i) => _menuTile(items[i]),
@@ -274,37 +292,43 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   Widget _menuTile(_MenuItem item) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-      child: InkWell(
-        onTap: item.onTap,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.sm),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  // ignore: deprecated_member_use
-                  color: item.color.withOpacity(0.12),
-                  shape: BoxShape.circle,
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSizes.radiusXl),
+        boxShadow: AppColors.softShadow,
+      ),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppSizes.radiusXl),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: item.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSizes.sm),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: item.color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(item.icon, color: item.color, size: 26),
                 ),
-                child: Icon(item.icon, color: item.color, size: 26),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                item.label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF374151),
+                const SizedBox(height: 10),
+                Text(
+                  item.label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF374151),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -314,31 +338,39 @@ class _MenuScreenState extends State<MenuScreen> {
   // ============ LOGOUT BUTTON ============
   Widget _logoutButton() {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+      color: AppColors.dangerLight,
+      borderRadius: BorderRadius.circular(AppSizes.radiusXl),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: _logout,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
             vertical: AppSizes.md,
             horizontal: AppSizes.lg,
           ),
           child: Row(
             children: [
-              Icon(Icons.logout, color: Colors.red, size: 22),
-              SizedBox(width: AppSizes.md),
-              Expanded(
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.logout_rounded,
+                    color: AppColors.danger, size: 20),
+              ),
+              const SizedBox(width: AppSizes.md),
+              const Expanded(
                 child: Text(
                   'Logout',
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.red,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.danger,
                   ),
                 ),
               ),
-              Icon(Icons.chevron_right, color: Colors.red),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.danger),
             ],
           ),
         ),

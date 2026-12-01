@@ -144,9 +144,8 @@ class OrderService {
     if (!['CASH', 'TRANSFER'].contains(paymentMethod)) {
       throw Exception('Metode harus CASH atau TRANSFER');
     }
-    if (paymentMethod == 'TRANSFER' &&
-        (paymentProof == null || paymentProof.isEmpty)) {
-      throw Exception('Bukti transfer wajib diisi');
+    if (paymentProof == null || paymentProof.isEmpty) {
+      throw Exception('Bukti pembayaran wajib diisi');
     }
 
     final res = await ApiClient.post(

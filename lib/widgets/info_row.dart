@@ -20,17 +20,21 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = iconColor ?? AppColors.brandDeep;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSizes.xs + 2),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            size: AppSizes.iconMd - 2,
-            color: iconColor ?? AppColors.textHint,
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: AppSizes.iconSm + 2, color: color),
           ),
-          const SizedBox(width: AppSizes.md - 2),
+          const SizedBox(width: AppSizes.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,6 +43,7 @@ class InfoRow extends StatelessWidget {
                   label,
                   style: const TextStyle(
                     fontSize: AppSizes.fontXs,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.textHint,
                   ),
                 ),
@@ -48,7 +53,7 @@ class InfoRow extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: AppSizes.fontMd,
                     color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],

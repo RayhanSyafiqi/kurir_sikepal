@@ -12,6 +12,7 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/error_state.dart';
 import '../../widgets/loading_state.dart';
+import '../../widgets/yellow_header.dart';
 
 class CreateOrderScreen extends StatefulWidget {
   final Store? initialStore;
@@ -123,21 +124,39 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Buat Order Baru')),
-      body: _loading
-          ? const LoadingState()
-          : _error != null
-              ? ErrorState(message: _error!, onRetry: _load)
-              : _buildForm(),
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          const YellowHeader(
+            title: 'Buat Order Baru',
+            subtitle: 'Pilih toko, jalur, dan produk',
+          ),
+          Expanded(
+            child: _loading
+                ? const LoadingState()
+                : _error != null
+                    ? ErrorState(message: _error!, onRetry: _load)
+                    : _buildForm(),
+          ),
+        ],
+      ),
       bottomNavigationBar: _loading || _error != null
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSizes.lg),
-                child: AppButton(
-                  label: 'Simpan Order ($_totalQty item)',
-                  loading: _submitting,
-                  onPressed: _submit,
+          : Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: AppColors.liftShadow,
+              ),
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSizes.lg),
+                  child: AppButton(
+                    label: 'Simpan Order ($_totalQty item)',
+                    loading: _submitting,
+                    onPressed: _submit,
+                  ),
                 ),
               ),
             ),
@@ -197,45 +216,107 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   }
 
   Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSizes.sm),
-        child: Text(text,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            )),
+        padding: const EdgeInsets.only(bottom: AppSizes.sm, left: 2),
+        child: Row(
+          children: [
+            Container(
+              width: 4,
+              height: 14,
+              decoration: BoxDecoration(
+                gradient: AppColors.accentGradient,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(text,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                )),
+          ],
+        ),
       );
 
   Widget _buildProductRow(Product p) {
     final qty = _quantities[p.id] ?? 0;
-    return Container(
+    final active = qty > 0;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
       margin: const EdgeInsets.only(bottom: AppSizes.sm),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSizes.md,
-        vertical: AppSizes.sm,
+      padding: const EdgeInsets.fromLTRB(
+        AppSizes.md,
+        AppSizes.sm,
+        AppSizes.sm,
+        AppSizes.sm,
       ),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        border: Border.all(
+          color: active
+              ? AppColors.accent.withValues(alpha: 0.45)
+              : AppColors.border,
+          width: active ? 1.4 : 1,
+        ),
+        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        boxShadow: active ? AppColors.softShadow : null,
       ),
       child: Row(
         children: [
-          Expanded(child: Text(p.name)),
-          IconButton(
-            icon: const Icon(Icons.remove_circle_outline),
-            onPressed: qty <= 0
-                ? null
-                : () => setState(() => _quantities[p.id] = qty - 1),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: active ? AppColors.primaryLight : AppColors.background,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(Icons.lunch_dining_rounded,
+                size: 20,
+                color: active ? AppColors.accent : AppColors.textHint),
           ),
-          SizedBox(
-            width: 32,
-            child: Text('$qty',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(width: AppSizes.md),
+          Expanded(
+            child: Text(p.name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                )),
           ),
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline),
-            onPressed: () => setState(() => _quantities[p.id] = qty + 1),
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.remove_rounded),
+                  color: AppColors.textSecondary,
+                  onPressed: qty <= 0
+                      ? null
+                      : () => setState(() => _quantities[p.id] = qty - 1),
+                ),
+                SizedBox(
+                  width: 28,
+                  child: Text('$qty',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                        color:
+                            active ? AppColors.accent : AppColors.textPrimary,
+                      )),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.add_rounded),
+                  color: AppColors.accent,
+                  onPressed: () =>
+                      setState(() => _quantities[p.id] = qty + 1),
+                ),
+              ],
+            ),
           ),
         ],
       ),

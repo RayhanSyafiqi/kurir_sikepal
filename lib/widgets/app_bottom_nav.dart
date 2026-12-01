@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/constants/app_colors.dart';
 
 class AppBottomNav extends StatelessWidget {
   final String userName;
@@ -21,23 +22,24 @@ class AppBottomNav extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
+            color: const Color(0xFF1F2937).withValues(alpha: 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, -6),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 64,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Row(
             children: [
               _item(
                 icon: Icons.home_rounded,
-                label: 'HI ${userName.toUpperCase()}',
+                label: userName.isEmpty ? 'HOME' : 'HI ${userName.toUpperCase()}',
                 active: currentIndex == 0,
                 onTap: onHomeTap ?? () {},
               ),
@@ -66,34 +68,40 @@ class AppBottomNav extends StatelessWidget {
     required bool active,
     required VoidCallback onTap,
   }) {
-    const activeColor = Color(0xFFFF7043);
-    final color = active ? activeColor : const Color(0xFF9CA3AF);
+    final color = active ? AppColors.accent : AppColors.textHint;
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                color:
-                    active ? activeColor.withOpacity(0.15) : Colors.transparent,
-                shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: active
+                ? AppColors.accent.withValues(alpha: 0.10)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 24),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                  color: color,
+                  letterSpacing: 0.4,
+                ),
               ),
-              child: Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: color,
-                letterSpacing: 0.3,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

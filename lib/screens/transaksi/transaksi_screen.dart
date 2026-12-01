@@ -9,7 +9,10 @@ import '../../services/store_service.dart';
 import '../store_detail/store_detail_screen.dart';
 import '../home/widgets/transaksi_summary_card.dart';
 import '../home/widgets/store_summary_card.dart';
+import '../home/widgets/payment_method_card.dart';
 import '../../widgets/yellow_header.dart';
+import '../../widgets/loading_state.dart';
+import '../../widgets/date_nav_bar.dart';
 
 class TransaksiScreen extends StatefulWidget {
   const TransaksiScreen({super.key});
@@ -22,7 +25,14 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   bool _loading = true;
   User? _user;
   List<Order> _allUnpaidOrders = [];
+  // Order lunas pada tanggal terpilih (untuk kartu Cash vs Transfer)
+  List<Order> _paidOrders = [];
+  // Tagihan dari order sehari sebelum tanggal terpilih (untuk KPI "TGK KEMARIN")
+  List<Order> _prevDayUnpaidOrders = [];
   List<Store> _stores = [];
+
+  // Tanggal order yang ditagih (default: kemarin)
+  DateTime _selectedDate = DateTime.now().subtract(const Duration(days: 1));
 
   @override
   void initState() {
@@ -33,17 +43,34 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
+      final d = _selectedDate;
+      final prev = d.subtract(const Duration(days: 1));
       final results = await Future.wait([
         AuthService.me(),
-        OrderService.getAll(paymentStatus: 'UNPAID', limit: 500),
+        // Semua status bayar pada tanggal ini → dipisah lunas / belum lunas
+        OrderService.getAll(
+          startDate: DateTime.utc(d.year, d.month, d.day),
+          endDate: DateTime.utc(d.year, d.month, d.day, 23, 59, 59),
+          limit: 500,
+        ),
+        OrderService.getAll(
+          paymentStatus: 'UNPAID',
+          startDate: DateTime.utc(prev.year, prev.month, prev.day),
+          endDate: DateTime.utc(prev.year, prev.month, prev.day, 23, 59, 59),
+          limit: 500,
+        ),
         StoreService.getAll(limit: 500),
       ]);
 
       if (mounted) {
         setState(() {
           _user = results[0] as User;
-          _allUnpaidOrders = results[1] as List<Order>;
-          _stores = results[2] as List<Store>;
+          final dayOrders = results[1] as List<Order>;
+          _allUnpaidOrders =
+              dayOrders.where((o) => o.paymentStatus == 'UNPAID').toList();
+          _paidOrders = dayOrders.where((o) => o.isPaid).toList();
+          _prevDayUnpaidOrders = results[2] as List<Order>;
+          _stores = results[3] as List<Store>;
         });
       }
     } catch (e) {
@@ -98,15 +125,10 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
 
   int get _totalNotaTagihan => _deliveredUnpaidOrders.length;
 
-  int get _totalNotaTagihanKemarin {
-    final yesterday = DateTime.now().subtract(const Duration(days: 1));
-    return _deliveredUnpaidOrders.where((o) {
-      final d = o.date.toLocal();
-      return d.year == yesterday.year &&
-          d.month == yesterday.month &&
-          d.day == yesterday.day;
-    }).length;
-  }
+  /// Nota tagihan dari order sehari sebelum tanggal yang dipilih.
+  int get _totalNotaTagihanKemarin => _prevDayUnpaidOrders
+      .where((o) => o.hasDeliveryProof || o.status == 'COMPLETED')
+      .length;
 
   int get _warningStoresCount {
     final warningIds = <String>{};
@@ -124,6 +146,11 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   double get _totalAmount =>
       _deliveredUnpaidOrders.fold(0.0, (s, o) => s + o.totalAmount);
   double get _totalPiutang => _totalAmount;
+
+  List<Order> get _cashOrders =>
+      _paidOrders.where((o) => o.paymentMethod == 'CASH').toList();
+  List<Order> get _transferOrders =>
+      _paidOrders.where((o) => o.paymentMethod == 'TRANSFER').toList();
 
   /// Toko yang punya tagihan, diurutkan: warning dulu, lalu piutang terbesar.
   List<Store> get _sortedStoresWithBill {
@@ -143,20 +170,30 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
-      appBar: const PreferredSize(
-        preferredSize: Size.fromHeight(80),
+      backgroundColor: const Color(0xFFF6F7FB),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(80),
         child: YellowHeader(
-            title: 'Transaksi', subtitle: 'Penagihan & Pembayaran'),
+          title: 'Transaksi',
+          subtitle: 'Tagihan ${DateNavBar.format(_selectedDate)}',
+        ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const LoadingState()
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(bottom: AppSizes.xl),
                 children: [
+                  DateNavBar(
+                    selectedDate: _selectedDate,
+                    onChanged: (d) {
+                      setState(() => _selectedDate = d);
+                      _load();
+                    },
+                  ),
+                  const SizedBox(height: AppSizes.md),
                   TransaksiSummaryCard(
                     user: _user,
                     totalNotaTagihan: _totalNotaTagihan,
@@ -167,12 +204,23 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                     totalAmount: _totalAmount,
                     totalPiutang: _totalPiutang,
                   ),
+                  const SizedBox(height: AppSizes.md),
+                  PaymentMethodCard(
+                    cashAmount:
+                        _cashOrders.fold(0.0, (s, o) => s + o.totalAmount),
+                    cashCount: _cashOrders.length,
+                    transferAmount:
+                        _transferOrders.fold(0.0, (s, o) => s + o.totalAmount),
+                    transferCount: _transferOrders.length,
+                  ),
                   const SizedBox(height: AppSizes.lg),
                   _sectionHeader(
                     title: 'DAFTAR TOKO',
                     subtitle: _warningStoresCount > 0
                         ? '$_warningStoresCount toko perlu ditagih segera'
-                        : 'Semua tagihan masih dalam batas waktu',
+                        : _totalNotaTagihan == 0
+                            ? 'Tidak ada tagihan dari order tanggal ini'
+                            : 'Semua tagihan masih dalam batas waktu',
                     icon: Icons.receipt_long_rounded,
                     trailing: _BillingPill(
                       count: _totalNotaTagihan,
@@ -218,7 +266,8 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                         padding: EdgeInsets.symmetric(
                             horizontal: AppSizes.lg, vertical: AppSizes.sm),
                         child: Text(
-                          'TOKO TANPA TAGIHAN',
+                          '—  TOKO TANPA TAGIHAN  —',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -270,12 +319,23 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFC107).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFCA28), Color(0xFFFFA000)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFA000).withValues(alpha: 0.3),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-            child: Icon(icon, size: 18, color: const Color(0xFFB78600)),
+            child: Icon(icon, size: 18, color: Colors.white),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -285,9 +345,9 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1F2937),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF111827),
                     letterSpacing: 0.4,
                   ),
                 ),
@@ -384,6 +444,13 @@ class _BillingPill extends StatelessWidget {
         border: Border.all(
           color: isWarning ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1F2937).withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -431,12 +498,17 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF3F4F6),
+              padding: const EdgeInsets.all(26),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    const Color(0xFFFFC107).withValues(alpha: 0.18),
+                    const Color(0xFFFF7043).withValues(alpha: 0.10),
+                  ],
+                ),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 40, color: const Color(0xFF9CA3AF)),
+              child: Icon(icon, size: 44, color: const Color(0xFFFFA000)),
             ),
             const SizedBox(height: 16),
             Text(

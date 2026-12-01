@@ -19,6 +19,8 @@ class StoreCard extends StatelessWidget {
     final isActive = store.isActive;
 
     return Material(
+      elevation: 3,
+      shadowColor: const Color(0x331F2937),
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(AppSizes.radiusLg),
       child: InkWell(

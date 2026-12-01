@@ -27,6 +27,8 @@ class StoreSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
+      elevation: 3,
+      shadowColor: const Color(0x331F2937),
       color: isWarning ? const Color(0xFFFEF2F2) : Colors.white,
       borderRadius: BorderRadius.circular(AppSizes.radiusLg),
       child: InkWell(
@@ -40,7 +42,7 @@ class StoreSummaryCard extends StatelessWidget {
               width: isWarning ? 1.5 : 1,
             ),
           ),
-          padding: const EdgeInsets.all(AppSizes.md + 2),
+          padding: const EdgeInsets.all(AppSizes.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -48,6 +50,23 @@ class StoreSummaryCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    margin: const EdgeInsets.only(right: 10),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: isWarning
+                            ? const [Color(0xFFEF4444), Color(0xFFDC2626)]
+                            : const [Color(0xFFFFCA28), Color(0xFFFFA000)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(Icons.storefront_rounded,
+                        color: Colors.white, size: 22),
+                  ),
                   Expanded(
                     child: Text(
                       (store.name ?? 'Tanpa Nama').toUpperCase(),
@@ -77,7 +96,7 @@ class StoreSummaryCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color:
                         isWarning ? Colors.red.shade50 : Colors.orange.shade50,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: isWarning
                           ? Colors.red.shade200
@@ -157,37 +176,43 @@ class StoreSummaryCard extends StatelessWidget {
               if (_hasOrderToday) _produkSection() else _emptyProdukSection(),
 
               // ============ 8. FOOTER ============
-              const SizedBox(height: 10),
-              Divider(color: Colors.grey.shade200, height: 1),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    _hasOrderToday
-                        ? Icons.local_shipping_rounded
-                        : Icons.alt_route_rounded,
-                    size: 14,
-                    color: isWarning ? Colors.red : const Color(0xFFF57C00),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _hasOrderToday
-                        ? 'Lihat Pengiriman Hari Ini'
-                        : 'Buat Orderan Baru',
-                    style: TextStyle(
-                      fontSize: 11,
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
+                decoration: BoxDecoration(
+                  color: isWarning
+                      ? Colors.red.withValues(alpha: 0.08)
+                      : const Color(0xFFF57C00).withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _hasOrderToday
+                          ? Icons.local_shipping_rounded
+                          : Icons.alt_route_rounded,
+                      size: 14,
                       color: isWarning ? Colors.red : const Color(0xFFF57C00),
-                      fontWeight: FontWeight.w700,
                     ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    Icons.chevron_right,
-                    color: isWarning
-                        ? Colors.red.shade300
-                        : const Color(0xFF9CA3AF),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Text(
+                      _hasOrderToday
+                          ? 'Lihat Pengiriman Hari Ini'
+                          : 'Buat Orderan Baru',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isWarning ? Colors.red : const Color(0xFFF57C00),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 18,
+                      color: isWarning ? Colors.red : const Color(0xFFF57C00),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

@@ -229,7 +229,7 @@ class _CreateOrderSheetState extends State<CreateOrderSheet> {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFFFFC107), Color(0xFFFFB300)],
+                colors: [Color(0xFFFFCA28), Color(0xFFFFB300), Color(0xFFFFA000)],
               ),
               borderRadius: BorderRadius.circular(10),
             ),

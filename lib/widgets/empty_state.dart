@@ -20,7 +20,22 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: AppSizes.iconXxl, color: AppColors.border),
+            Container(
+              width: 104,
+              height: 104,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [
+                    AppColors.brandYellow.withValues(alpha: 0.18),
+                    AppColors.accent.withValues(alpha: 0.10),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Icon(icon, size: 48, color: AppColors.brandDeep),
+            ),
             const SizedBox(height: AppSizes.lg),
             Text(
               message,
@@ -28,6 +43,8 @@ class EmptyState extends StatelessWidget {
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: AppSizes.fontMd,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
               ),
             ),
           ],

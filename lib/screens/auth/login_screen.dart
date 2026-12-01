@@ -4,6 +4,8 @@ import '../../core/constants/app_strings.dart';
 import '../../core/utils/validators.dart';
 import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
+import '../../core/constants/app_colors.dart';
+import '../../widgets/yellow_header.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -47,188 +49,284 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final topInset = MediaQuery.of(context).padding.top;
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFFC107), Color(0xFFFFB300)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSizes.xl),
-              child: Container(
-                padding: const EdgeInsets.all(AppSizes.xl),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(AppSizes.radiusXl),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 24,
-                      offset: const Offset(0, 12),
+      backgroundColor: AppColors.background,
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            // ============ HERO KUNING ============
+            Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: AppColors.headerGradient,
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(40),
+                  bottomRight: Radius.circular(40),
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(40),
+                  bottomRight: Radius.circular(40),
+                ),
+                child: Stack(
+                  children: [
+                    const HeaderBubbles(),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSizes.xl,
+                        topInset + AppSizes.xxl,
+                        AppSizes.xl,
+                        96,
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 84,
+                            height: 84,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(26),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.accentDark
+                                      .withValues(alpha: 0.28),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 10),
+                                ),
+                              ],
+                            ),
+                            child: ShaderMask(
+                              shaderCallback: (r) =>
+                                  AppColors.accentGradient.createShader(r),
+                              child: const Icon(
+                                Icons.local_shipping_rounded,
+                                color: Colors.white,
+                                size: 46,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSizes.lg),
+                          const Text(
+                            AppStrings.appName,
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              letterSpacing: 0.4,
+                              shadows: [
+                                Shadow(
+                                  color: Color(0x33000000),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Antar lebih cepat, catat lebih rapi',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withValues(alpha: 0.92),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Logo
-                      Center(
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFFFC107), Color(0xFFFFB300)],
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Icon(
-                            Icons.local_shipping_rounded,
-                            color: Colors.white,
-                            size: 40,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSizes.xl),
-                      const Text(
-                        AppStrings.welcome,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        AppStrings.loginSubtitle,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                      const SizedBox(height: AppSizes.xl),
+              ),
+            ),
 
-                      // Email
-                      _label('Email'),
-                      TextFormField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        validator: Validators.email,
-                        decoration: _inputDecoration(
-                          icon: Icons.email_outlined,
-                          hint: AppStrings.emailHint,
-                        ),
-                      ),
-                      const SizedBox(height: AppSizes.md),
-
-                      // Password
-                      _label('Password'),
-                      TextFormField(
-                        controller: _pass,
-                        obscureText: _obscure,
-                        validator: Validators.password,
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: _inputDecoration(
-                          icon: Icons.lock_outline,
-                          hint: '••••••',
-                          suffix: IconButton(
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                              color: const Color(0xFF9CA3AF),
-                            ),
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
+            // ============ KARTU FORM ============
+            Transform.translate(
+              offset: const Offset(0, -64),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSizes.lg),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSizes.xl),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: AppColors.liftShadow,
+                  ),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          AppStrings.welcome,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.textPrimary,
                           ),
                         ),
-                      ),
-
-                      if (_error != null) ...[
-                        const SizedBox(height: AppSizes.md),
-                        Container(
-                          padding: const EdgeInsets.all(AppSizes.md),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFEBEE),
-                            borderRadius:
-                                BorderRadius.circular(AppSizes.radiusMd),
-                            border: Border.all(
-                              color: const Color(0xFFEF9A9A),
-                            ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          AppStrings.loginSubtitle,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
                           ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.error_outline,
-                                color: Color(0xFFD32F2F),
-                                size: 20,
+                        ),
+                        const SizedBox(height: AppSizes.xl),
+
+                        // Email
+                        _label('Email'),
+                        TextFormField(
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          validator: Validators.email,
+                          decoration: _inputDecoration(
+                            icon: Icons.alternate_email_rounded,
+                            hint: AppStrings.emailHint,
+                          ),
+                        ),
+                        const SizedBox(height: AppSizes.lg),
+
+                        // Password
+                        _label('Password'),
+                        TextFormField(
+                          controller: _pass,
+                          obscureText: _obscure,
+                          validator: Validators.password,
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: _inputDecoration(
+                            icon: Icons.lock_outline_rounded,
+                            hint: '••••••',
+                            suffix: IconButton(
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                color: AppColors.textHint,
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _error!,
-                                  style: const TextStyle(
-                                    color: Color(0xFFD32F2F),
-                                    fontSize: 12,
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                            ),
+                          ),
+                        ),
+
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 250),
+                          child: _error == null
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  padding:
+                                      const EdgeInsets.only(top: AppSizes.lg),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(AppSizes.md),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.dangerLight,
+                                      borderRadius: BorderRadius.circular(
+                                          AppSizes.radiusLg),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(6),
+                                          decoration: const BoxDecoration(
+                                            color: Colors.white,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.error_outline_rounded,
+                                            color: AppColors.danger,
+                                            size: 18,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            _error!,
+                                            style: const TextStyle(
+                                              color: AppColors.danger,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                        ),
+
+                        const SizedBox(height: AppSizes.xl),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: AppColors.accentGradient,
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.radiusLg),
+                            boxShadow: _loading
+                                ? null
+                                : AppColors.glow(AppColors.accent),
+                          ),
+                          child: FilledButton(
+                            onPressed: _loading ? null : _submit,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              disabledBackgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 17),
+                            ),
+                            child: _loading
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      strokeCap: StrokeCap.round,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        AppStrings.login,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      SizedBox(width: 8),
+                                      Icon(Icons.arrow_forward_rounded,
+                                          size: 20, color: Colors.white),
+                                    ],
+                                  ),
                           ),
                         ),
                       ],
-
-                      const SizedBox(height: AppSizes.xl),
-                      FilledButton(
-                        onPressed: _loading ? null : _submit,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF7043),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppSizes.radiusMd),
-                          ),
-                        ),
-                        child: _loading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text(
-                                AppStrings.login,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+            Transform.translate(
+              offset: const Offset(0, -40),
+              child: const Text(
+                'v1.0.0',
+                style: TextStyle(fontSize: 11, color: AppColors.textHint),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(bottom: 8, left: 2),
         child: Text(
           text,
           style: const TextStyle(
@@ -246,26 +344,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, color: const Color(0xFF9CA3AF)),
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: 12, right: 8),
+        child: Icon(icon, color: AppColors.brandDeep, size: 20),
+      ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 44),
       suffixIcon: suffix,
-      filled: true,
-      fillColor: const Color(0xFFF9FAFB),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-        borderSide: const BorderSide(color: Color(0xFFFFC107), width: 2),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-        borderSide: const BorderSide(color: Color(0xFFD32F2F)),
-      ),
     );
   }
 }

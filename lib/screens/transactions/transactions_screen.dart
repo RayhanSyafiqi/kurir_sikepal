@@ -59,7 +59,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: const Color(0xFFF6F7FB),
       body: Column(
         children: [
           YellowHeader(
@@ -130,6 +130,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F1F2937),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,6 +244,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   Widget _txCard(Order o) {
     return Material(
+      elevation: 3,
+      shadowColor: const Color(0x331F2937),
       color: Colors.white,
       borderRadius: BorderRadius.circular(AppSizes.radiusLg),
       child: InkWell(

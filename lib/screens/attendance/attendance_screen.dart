@@ -1,10 +1,14 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:camera/camera.dart' show XFile;
 import '../../core/constants/app_sizes.dart';
 import '../../core/network/api_client.dart';
 import '../../core/utils/image_stamp.dart';
+import '../../core/constants/app_colors.dart';
+import '../../widgets/yellow_header.dart';
+import '../../widgets/loading_state.dart';
+import 'face_capture_screen.dart';
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
@@ -56,14 +60,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       Position pos = await Geolocator.getCurrentPosition();
       if (!mounted) return;
 
-      final ImagePicker picker = ImagePicker();
-      final XFile? picked = await picker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        imageQuality: 50,
-        maxWidth: 1080,
-        maxHeight: 1080,
-      );
+      // ✅ Kamera depan + deteksi wajah (tombol foto aktif hanya jika wajah terdeteksi)
+      final XFile? picked = await FaceCaptureScreen.open(context);
 
       if (picked == null) {
         setState(() => _isSubmitting = false);
@@ -156,22 +154,25 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
-      appBar: AppBar(
-        title: const Text('Absensi Kurir',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 1,
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          const YellowHeader(
+            title: 'Absensi Kurir',
+            subtitle: 'Foto selfie + lokasi GPS',
+          ),
+          Expanded(
+            child: _loading
+                ? const LoadingState()
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSizes.lg),
+                    child: _todayAttendance != null
+                        ? _buildAttendanceDetail()
+                        : _buildBelumAbsen(),
+                  ),
+          ),
+        ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSizes.lg),
-              child: _todayAttendance != null
-                  ? _buildAttendanceDetail()
-                  : _buildBelumAbsen(),
-            ),
     );
   }
 
@@ -188,15 +189,15 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     IconData statusIcon;
 
     if (status == 'APPROVED') {
-      statusColor = Colors.green;
+      statusColor = AppColors.success;
       statusText = 'Disetujui';
       statusIcon = Icons.check_circle_rounded;
     } else if (status == 'REJECTED') {
-      statusColor = Colors.red;
+      statusColor = AppColors.danger;
       statusText = 'Ditolak';
       statusIcon = Icons.cancel_rounded;
     } else {
-      statusColor = Colors.orange;
+      statusColor = const Color(0xFFF57C00);
       statusText = 'Menunggu Persetujuan';
       statusIcon = Icons.hourglass_top_rounded;
     }
@@ -207,29 +208,57 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         // Kartu Status
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSizes.lg),
           decoration: BoxDecoration(
-            color: statusColor.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: statusColor.withOpacity(0.3)),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(AppSizes.radiusXl + 2),
+            boxShadow: AppColors.softShadow,
           ),
           child: Row(
             children: [
-              Icon(statusIcon, color: statusColor, size: 32),
-              const SizedBox(width: 12),
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(statusIcon, color: statusColor, size: 30),
+              ),
+              const SizedBox(width: AppSizes.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const Text(
+                      'Status Absensi Hari Ini',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textHint,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
                     Text(statusText,
                         style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 17,
                             color: statusColor)),
-                    const SizedBox(height: 2),
-                    Text(_formatDate(dateStr),
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.black54)),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.schedule_rounded,
+                            size: 13, color: AppColors.textSecondary),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(_formatDate(dateStr),
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary)),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -237,27 +266,68 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ),
         ),
 
-        const SizedBox(height: 24),
-        const Text('Bukti Foto Absensi',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSizes.xl),
+        Row(
+          children: [
+            Container(
+              width: 4,
+              height: 16,
+              decoration: BoxDecoration(
+                gradient: AppColors.accentGradient,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Text('Bukti Foto Absensi',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: AppColors.textPrimary)),
+          ],
+        ),
+        const SizedBox(height: AppSizes.md),
 
         // Foto
         if (photoBase64 != null && photoBase64.toString().isNotEmpty)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.memory(
-              base64Decode(photoBase64),
-              width: double.infinity,
-              fit: BoxFit.cover,
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppSizes.radiusXl + 2),
+              boxShadow: AppColors.softShadow,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppSizes.radiusXl - 2),
+              child: Image.memory(
+                base64Decode(photoBase64),
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
             ),
           )
         else
-          const Center(child: Text('Foto tidak tersedia')),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppSizes.radiusXl + 2),
+              boxShadow: AppColors.softShadow,
+            ),
+            child: const Column(
+              children: [
+                Icon(Icons.image_not_supported_rounded,
+                    size: 40, color: AppColors.textHint),
+                SizedBox(height: 8),
+                Text('Foto tidak tersedia',
+                    style: TextStyle(color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
 
         // Tombol Absen Ulang (Jika Ditolak)
         if (status == 'REJECTED') ...[
-          const SizedBox(height: 32),
+          const SizedBox(height: AppSizes.xl),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
@@ -268,10 +338,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       height: 20,
                       child: CircularProgressIndicator(
                           color: Colors.white, strokeWidth: 2))
-                  : const Icon(Icons.refresh),
+                  : const Icon(Icons.refresh_rounded),
               label: Text(_isSubmitting ? 'Memproses...' : 'Absen Ulang'),
               style: FilledButton.styleFrom(
-                  backgroundColor: Colors.red,
+                  backgroundColor: AppColors.danger,
                   padding: const EdgeInsets.symmetric(vertical: 16)),
             ),
           ),
@@ -284,46 +354,118 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   // UI: JIKA BELUM ABSEN
   // ==========================================
   Widget _buildBelumAbsen() {
-    return Column(
-      children: [
-        const SizedBox(height: 40),
-        const Icon(Icons.how_to_reg_rounded,
-            size: 80, color: Color(0xFFF57C00)),
-        const SizedBox(height: 24),
-        const Text(
-          'Anda Belum Absen Hari Ini',
-          style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF111827)),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Pastikan Anda berada di lokasi yang benar.\nSistem akan membuka kamera depan untuk mengambil foto beserta titik koordinat GPS Anda.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
-        ),
-        const SizedBox(height: 32),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _isSubmitting ? null : _doAttendance,
-            icon: _isSubmitting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 2))
-                : const Icon(Icons.camera_front_rounded),
-            label: Text(_isSubmitting ? 'Memproses...' : 'Buka Kamera & Absen'),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFF57C00),
-              padding: const EdgeInsets.symmetric(vertical: 16),
+    return Container(
+      padding: const EdgeInsets.all(AppSizes.xl),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: AppColors.softShadow,
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: AppSizes.sm),
+          Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.brandYellow.withValues(alpha: 0.25),
+                  AppColors.accent.withValues(alpha: 0.15),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Center(
+              child: Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  gradient: AppColors.brandGradient,
+                  shape: BoxShape.circle,
+                  boxShadow: AppColors.glow(AppColors.brandAmber),
+                ),
+                child: const Icon(Icons.how_to_reg_rounded,
+                    size: 42, color: Colors.white),
+              ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: AppSizes.xl),
+          const Text(
+            'Anda Belum Absen Hari Ini',
+            style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                color: AppColors.textPrimary),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Pastikan Anda berada di lokasi yang benar.\nSistem akan membuka kamera depan untuk mengambil foto beserta titik koordinat GPS Anda.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 13, color: AppColors.textSecondary, height: 1.5),
+          ),
+          const SizedBox(height: AppSizes.lg),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _hintChip(Icons.camera_front_rounded, 'Kamera depan'),
+              const SizedBox(width: 8),
+              _hintChip(Icons.my_location_rounded, 'Lokasi GPS'),
+            ],
+          ),
+          const SizedBox(height: AppSizes.xl),
+          SizedBox(
+            width: double.infinity,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+                boxShadow:
+                    _isSubmitting ? null : AppColors.glow(AppColors.accent),
+              ),
+              child: FilledButton.icon(
+                onPressed: _isSubmitting ? null : _doAttendance,
+                icon: _isSubmitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2))
+                    : const Icon(Icons.camera_alt_rounded),
+                label: Text(
+                    _isSubmitting ? 'Memproses...' : 'Buka Kamera & Absen'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
+
+  Widget _hintChip(IconData icon, String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.primaryLight,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: const Color(0xFFE65100)),
+            const SizedBox(width: 4),
+            Text(text,
+                style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFE65100))),
+          ],
+        ),
+      );
 }

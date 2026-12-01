@@ -108,9 +108,16 @@ class _TodayTabState extends State<TodayTab> {
       padding: const EdgeInsets.all(AppSizes.md + 2),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFFC107), Color(0xFFFFB300)],
+          colors: [Color(0xFFFFCA28), Color(0xFFFFB300), Color(0xFFFFA000)],
         ),
         borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x4DFFA000),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
       child: Row(
         children: [

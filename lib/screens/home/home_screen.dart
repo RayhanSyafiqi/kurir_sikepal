@@ -9,6 +9,9 @@ import '../transaksi/transaksi_screen.dart';
 // import '../performa/performa_screen.dart';
 import '../menu/menu_screen.dart';
 import '../attendance/attendance_screen.dart'; // ✅ Hanya butuh ini sekarang
+import '../../core/constants/app_colors.dart';
+import '../../widgets/yellow_header.dart';
+import 'package:intl/intl.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -35,116 +38,247 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final hour = DateTime.now().hour;
+    final greet = hour < 11
+        ? 'Selamat pagi'
+        : hour < 15
+            ? 'Selamat siang'
+            : hour < 18
+                ? 'Selamat sore'
+                : 'Selamat malam';
+    final initial = (_user?.firstName.isNotEmpty ?? false)
+        ? _user!.firstName[0].toUpperCase()
+        : 'K';
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // HEADER
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppSizes.lg),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFFFFC107), Color(0xFFFFB300)],
-                ),
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(24),
-                  bottomRight: Radius.circular(24),
-                ),
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          // ============ HEADER ============
+          Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: AppColors.headerGradient,
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(32),
+                bottomRight: Radius.circular(32),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(32),
+                bottomRight: Radius.circular(32),
+              ),
+              child: Stack(
                 children: [
-                  Text(
-                    'Halo, ${_user?.name ?? 'Kurir'}!',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Pilih kegiatan Anda hari ini',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.white.withOpacity(0.9),
+                  const HeaderBubbles(),
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSizes.lg + 4,
+                        AppSizes.lg,
+                        AppSizes.lg + 4,
+                        AppSizes.xl + 4,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.accentDark
+                                          .withValues(alpha: 0.25),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.accent,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSizes.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      greet,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white
+                                            .withValues(alpha: 0.9),
+                                      ),
+                                    ),
+                                    Text(
+                                      'Halo, ${_user?.name ?? 'Kurir'}!',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                        shadows: [
+                                          Shadow(
+                                            color: Color(0x33000000),
+                                            blurRadius: 6,
+                                            offset: Offset(0, 1),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSizes.lg),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    DateFormat('EEEE, dd MMMM yyyy', 'id_ID')
+                                        .format(DateTime.now()),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  'Pilih kegiatan Anda',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color:
+                                        Colors.white.withValues(alpha: 0.9),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
+          ),
 
-            // MENU GRID
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSizes.lg),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                            child: _menuCard(
-                                'ABSENSI',
-                                Icons.how_to_reg_rounded,
-                                const Color(0xFF2E7D32), () {
-                          // ✅ PERUBAHAN: Gunakan Navigator.push ke halaman baru
-                          Navigator.push(
+          // ============ MENU GRID ============
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.lg,
+                AppSizes.xl,
+                AppSizes.lg,
+                AppSizes.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle('Kegiatan Hari Ini'),
+                  const SizedBox(height: AppSizes.md),
+                  Row(
+                    children: [
+                      Expanded(
+                          child: _menuCard(
+                              'ABSENSI',
+                              'Catat kehadiran',
+                              Icons.how_to_reg_rounded,
+                              const Color(0xFF2E7D32), () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const AttendanceScreen()),
+                        );
+                      })),
+                      const SizedBox(width: AppSizes.md),
+                      Expanded(
+                          child: _menuCard(
+                              'PENGIRIMAN',
+                              'Antar pesanan',
+                              Icons.local_shipping_rounded,
+                              const Color(0xFF1976D2), () {
+                        Navigator.push(
                             context,
                             MaterialPageRoute(
-                                builder: (_) => const AttendanceScreen()),
-                          );
-                        })),
-                        const SizedBox(width: AppSizes.md),
-                        Expanded(
-                            child: _menuCard(
-                                'PENGIRIMAN',
-                                Icons.local_shipping_rounded,
-                                const Color(0xFF1976D2), () {
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const PengirimanScreen()));
-                        })),
-                      ],
-                    ),
-                    const SizedBox(height: AppSizes.md),
-                    Row(
-                      children: [
-                        Expanded(
-                            child: _menuCard(
-                                'TRANSAKSI',
-                                Icons.receipt_long_rounded,
-                                const Color(0xFF7B1FA2), () {
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const TransaksiScreen()));
-                        })),
-                        const SizedBox(width: AppSizes.md),
-                        Expanded(
-                            child: _menuCard(
-                                'SETORAN',
-                                Icons.account_balance_wallet_rounded,
-                                const Color(0xFFF57C00), () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Segera Hadir')));
-                        })),
-                      ],
-                    ),
-                    const SizedBox(height: AppSizes.md),
-                    _menuCardFull('PERFORMA', Icons.bar_chart_rounded,
-                        const Color(0xFFD32F2F), () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Segera Hadir')));
-                    }),
-                  ],
-                ),
+                                builder: (_) => const PengirimanScreen()));
+                      })),
+                    ],
+                  ),
+                  const SizedBox(height: AppSizes.md),
+                  Row(
+                    children: [
+                      Expanded(
+                          child: _menuCard(
+                              'TRANSAKSI',
+                              'Tagihan & bayar',
+                              Icons.receipt_long_rounded,
+                              const Color(0xFF7B1FA2), () {
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const TransaksiScreen()));
+                      })),
+                      const SizedBox(width: AppSizes.md),
+                      Expanded(
+                          child: _menuCard(
+                              'SETORAN',
+                              'Segera hadir',
+                              Icons.account_balance_wallet_rounded,
+                              const Color(0xFFF57C00), () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Segera Hadir')));
+                      })),
+                    ],
+                  ),
+                  const SizedBox(height: AppSizes.md),
+                  _menuCardFull('PERFORMA', Icons.bar_chart_rounded,
+                      const Color(0xFFD32F2F), () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Segera Hadir')));
+                  }),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       bottomNavigationBar: AppBottomNav(
         userName: _user?.firstName ?? '',
@@ -157,29 +291,99 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _menuCard(
-      String title, IconData icon, Color color, VoidCallback onTap) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-      elevation: 2,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.lg),
-          child: Column(
+  Widget _sectionTitle(String text) => Row(
+        children: [
+          Container(
+            width: 4,
+            height: 18,
+            decoration: BoxDecoration(
+              gradient: AppColors.accentGradient,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
+      );
+
+  Widget _menuCard(String title, String caption, IconData icon, Color color,
+      VoidCallback onTap) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSizes.radiusXl + 2),
+        boxShadow: AppColors.softShadow,
+      ),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppSizes.radiusXl + 2),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
             children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                    color: color.withOpacity(0.1), shape: BoxShape.circle),
-                child: Icon(icon, color: color, size: 32),
+              Positioned(
+                right: -22,
+                top: -22,
+                child: Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.07),
+                    shape: BoxShape.circle,
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
-              Text(title,
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w800, color: color)),
+              Padding(
+                padding: const EdgeInsets.all(AppSizes.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            color.withValues(alpha: 0.85),
+                            color,
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: AppColors.glow(color),
+                      ),
+                      child: Icon(icon, color: Colors.white, size: 28),
+                    ),
+                    const SizedBox(height: AppSizes.lg),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.textPrimary,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      caption,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -189,32 +393,72 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _menuCardFull(
       String title, IconData icon, Color color, VoidCallback onTap) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-      elevation: 2,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.lg),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                    color: color.withOpacity(0.1), shape: BoxShape.circle),
-                child: Icon(icon, color: color, size: 28),
-              ),
-              const SizedBox(width: AppSizes.md),
-              Expanded(
-                  child: Text(title,
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: color))),
-              Icon(Icons.chevron_right, color: color),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSizes.radiusXl + 2),
+        boxShadow: AppColors.softShadow,
+      ),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppSizes.radiusXl + 2),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSizes.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [color.withValues(alpha: 0.85), color],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: AppColors.glow(color),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 28),
+                ),
+                const SizedBox(width: AppSizes.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.textPrimary,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Pantau kinerja pengiriman Anda',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(Icons.arrow_forward_ios_rounded,
+                      color: color, size: 14),
+                ),
+              ],
+            ),
           ),
         ),
       ),

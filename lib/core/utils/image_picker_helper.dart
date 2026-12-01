@@ -6,7 +6,10 @@ class ImagePickerHelper {
 
   /// Tampilkan bottom sheet: Kamera atau Galeri
   /// Return: XFile? (null kalau user batal)
-  static Future<XFile?> pickImage(BuildContext context) async {
+  static Future<XFile?> pickImage(
+    BuildContext context, {
+    String title = 'Ambil Foto',
+  }) async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -31,9 +34,9 @@ class ImagePickerHelper {
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
-            const Text(
-              'Ambil Foto',
-              style: TextStyle(
+            Text(
+              title,
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF111827),

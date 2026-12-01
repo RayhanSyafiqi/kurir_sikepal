@@ -3,6 +3,8 @@ import '../../core/constants/app_sizes.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/yellow_header.dart';
+import '../../core/constants/app_colors.dart';
+import '../../widgets/loading_state.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -32,22 +34,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: AppColors.background,
       body: Column(
         children: [
           const YellowHeader(title: 'Profil'),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const LoadingState()
                 : ListView(
                     padding: const EdgeInsets.all(AppSizes.lg),
                     children: [
+                      const SizedBox(height: AppSizes.sm),
                       Center(child: _avatar()),
-                      const SizedBox(height: AppSizes.lg),
+                      const SizedBox(height: AppSizes.md),
+                      Text(
+                        _user?.name ?? '-',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _user?.email ?? '-',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.xl),
                       _card([
-                        _row('Nama', _user?.name ?? '-'),
-                        _row('Email', _user?.email ?? '-'),
-                        _row('Role', 'Kurir'),
+                        _row(Icons.person_rounded, 'Nama', _user?.name ?? '-'),
+                        const Divider(height: 1),
+                        _row(Icons.alternate_email_rounded, 'Email',
+                            _user?.email ?? '-'),
+                        const Divider(height: 1),
+                        _row(Icons.badge_rounded, 'Role', 'Kurir'),
                       ]),
                     ],
                   ),
@@ -59,23 +84,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _avatar() {
     return Container(
-      width: 96,
-      height: 96,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFFFFC107), Color(0xFFFFB300)],
-        ),
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: Colors.white,
         shape: BoxShape.circle,
+        boxShadow: AppColors.liftShadow,
       ),
-      alignment: Alignment.center,
-      child: Text(
-        (_user?.firstName.isNotEmpty ?? false)
-            ? _user!.firstName[0].toUpperCase()
-            : '?',
-        style: const TextStyle(
-          fontSize: 40,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
+      child: Container(
+        width: 96,
+        height: 96,
+        decoration: const BoxDecoration(
+          gradient: AppColors.brandGradient,
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          (_user?.firstName.isNotEmpty ?? false)
+              ? _user!.firstName[0].toUpperCase()
+              : '?',
+          style: const TextStyle(
+            fontSize: 40,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+          ),
         ),
       ),
     );
@@ -83,39 +114,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _card(List<Widget> children) {
     return Container(
-      padding: const EdgeInsets.all(AppSizes.lg),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSizes.lg,
+        vertical: AppSizes.xs,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        borderRadius: BorderRadius.circular(AppSizes.radiusXl + 2),
+        boxShadow: AppColors.softShadow,
       ),
       child: Column(children: children),
     );
   }
 
-  Widget _row(String label, String value) {
+  Widget _row(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSizes.sm),
+      padding: const EdgeInsets.symmetric(vertical: AppSizes.md),
       child: Row(
         children: [
-          SizedBox(
-            width: 80,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF9CA3AF),
-                fontWeight: FontWeight.w700,
-              ),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(12),
             ),
+            child: Icon(icon, size: 20, color: AppColors.accent),
           ),
+          const SizedBox(width: AppSizes.md),
           Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF111827),
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textHint,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

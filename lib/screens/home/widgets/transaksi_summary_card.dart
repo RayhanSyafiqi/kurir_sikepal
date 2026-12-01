@@ -28,8 +28,23 @@ class TransaksiSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFFFC107),
-      padding: const EdgeInsets.all(AppSizes.lg),
+      margin: const EdgeInsets.fromLTRB(AppSizes.lg, 0, AppSizes.lg, 0),
+      padding: const EdgeInsets.all(AppSizes.md + 2),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFCA28), Color(0xFFFFB300), Color(0xFFFFA000)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFA000).withValues(alpha: 0.30),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
       child: Column(
         children: [
           Row(
@@ -62,13 +77,30 @@ class TransaksiSummaryCard extends StatelessWidget {
             padding: const EdgeInsets.all(AppSizes.md),
             decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(AppSizes.radiusLg)),
+                borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF7A4F00).withValues(alpha: 0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('METODE BAYAR',
-                    style:
-                        TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                const Row(
+                  children: [
+                    Icon(Icons.account_balance_wallet_rounded,
+                        size: 16, color: Color(0xFFB78600)),
+                    SizedBox(width: 6),
+                    Text('METODE BAYAR',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1F2937),
+                            letterSpacing: 0.4)),
+                  ],
+                ),
                 const SizedBox(height: AppSizes.md),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -95,24 +127,61 @@ class TransaksiSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSizes.sm + 2),
       decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg)),
+          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF7A4F00).withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-                fontSize: 9, fontWeight: FontWeight.w800, color: Colors.grey),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration:
+                    BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF9CA3AF),
+                      letterSpacing: 0.3),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
-          Text(
-            '$count $suffix',
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w800, color: color),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                  text: '$count',
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w900, color: color),
+                ),
+                TextSpan(
+                  text: ' $suffix',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: color.withValues(alpha: 0.75)),
+                ),
+              ]),
+              maxLines: 1,
+            ),
           ),
         ],
       ),
@@ -124,21 +193,46 @@ class TransaksiSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSizes.sm + 2),
       decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg)),
+          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF7A4F00).withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.grey)),
+          Row(
+            children: [
+              const Icon(Icons.trending_up_rounded,
+                  size: 12, color: Color(0xFF673AB7)),
+              const SizedBox(width: 4),
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF9CA3AF),
+                      letterSpacing: 0.3)),
+            ],
+          ),
           const SizedBox(height: 8),
           Text('${percentage.toStringAsFixed(1)}%',
               style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
                   color: Color(0xFF673AB7))),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: (percentage / 100).clamp(0.0, 1.0),
+              minHeight: 5,
+              color: const Color(0xFF673AB7),
+              backgroundColor: const Color(0xFF673AB7).withValues(alpha: 0.1),
+            ),
+          ),
         ],
       ),
     );
@@ -148,7 +242,11 @@ class TransaksiSummaryCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        Text(label,
+            style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF9CA3AF))),
         const SizedBox(height: 4),
         // ✅ Dibungkus FittedBox agar angka yang panjang mengecil otomatis
         FittedBox(

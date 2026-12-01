@@ -327,7 +327,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
                   child: _methodButton(
                     icon: Icons.payments_rounded,
                     label: 'CASH',
-                    subtitle: 'Bayar tunai',
+                    subtitle: 'Tunai + foto bukti',
                     color: const Color(0xFF2E7D32),
                     onTap: () => Navigator.pop(ctx, 'CASH'),
                   ),
@@ -337,7 +337,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
                   child: _methodButton(
                     icon: Icons.account_balance_rounded,
                     label: 'TRANSFER',
-                    subtitle: 'Upload bukti',
+                    subtitle: 'Transfer + foto bukti',
                     color: const Color(0xFF1976D2),
                     onTap: () => Navigator.pop(ctx, 'TRANSFER'),
                   ),
@@ -351,22 +351,26 @@ class _TransaksiTabState extends State<TransaksiTab> {
 
     if (method == null) return;
 
-    if (method == 'CASH') {
-      await _executeBulkPayment('CASH', null);
-    } else {
-      await _pickProofAndPay();
-    }
+    // ✅ CASH maupun TRANSFER wajib foto / upload bukti pembayaran
+    await _pickProofAndPay(method);
   }
 
-  Future<void> _pickProofAndPay() async {
-    final picked = await ImagePickerHelper.pickImage(context);
+  Future<void> _pickProofAndPay(String method) async {
+    final picked = await ImagePickerHelper.pickImage(
+      context,
+      title: method == 'CASH'
+          ? 'Bukti Pembayaran Cash'
+          : 'Bukti Pembayaran Transfer',
+    );
     if (picked == null) return;
 
     try {
       final raw = await picked.readAsBytes();
       final stamped = await ImageStamp.addTimestamp(
         raw,
-        label: 'BUKTI TRANSFER (${_selectedCount} ORDER)',
+        label: method == 'CASH'
+            ? 'BUKTI CASH (${_selectedCount} ORDER)'
+            : 'BUKTI TRANSFER (${_selectedCount} ORDER)',
       );
 
       if (stamped.length > 2 * 1024 * 1024) {
@@ -375,7 +379,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
       }
 
       final b64 = base64Encode(stamped);
-      await _executeBulkPayment('TRANSFER', b64);
+      await _executeBulkPayment(method, b64);
     } catch (e) {
       _snack('Gagal: $e');
     }
@@ -638,6 +642,13 @@ class _TransaksiTabState extends State<TransaksiTab> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F1F2937),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -803,6 +814,8 @@ class _TransaksiTabState extends State<TransaksiTab> {
     final isReturned = o.returQuantity > 0 || o.sisaQuantity > 0;
 
     return Material(
+      elevation: 3,
+      shadowColor: const Color(0x331F2937),
       color: Colors.white,
       borderRadius: BorderRadius.circular(AppSizes.radiusLg),
       child: InkWell(

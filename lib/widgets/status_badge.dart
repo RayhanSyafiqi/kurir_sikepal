@@ -18,7 +18,7 @@ class StatusBadge extends StatelessWidget {
   Color get _color {
     switch (status) {
       case 'DELIVERED':
-        return AppColors.primary;
+        return AppColors.info;
       case 'COMPLETED':
         return AppColors.success;
       case 'CANCELLED':
@@ -50,23 +50,36 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = _color;
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSizes.sm,
-        vertical: 3,
+        horizontal: AppSizes.sm + 2,
+        vertical: 4,
       ),
       decoration: BoxDecoration(
-        // ignore: deprecated_member_use
-        color: _color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(AppSizes.radiusSm - 2),
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppSizes.radiusRound),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
-      child: Text(
-        _label,
-        style: TextStyle(
-          fontSize: AppSizes.fontXs,
-          fontWeight: FontWeight.w600,
-          color: _color,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            _label,
+            style: TextStyle(
+              fontSize: AppSizes.fontXs,
+              fontWeight: FontWeight.w800,
+              color: color,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
       ),
     );
   }

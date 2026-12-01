@@ -42,7 +42,7 @@ class _StoreDetailScreenState extends State<StoreDetailScreen>
     final isDelivery = widget.mode == 'DELIVERY';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: const Color(0xFFF6F7FB),
       body: Column(
         children: [
           YellowHeader(
@@ -50,13 +50,39 @@ class _StoreDetailScreenState extends State<StoreDetailScreen>
             subtitle: widget.store.city ?? widget.store.address ?? '',
           ),
           Container(
-            color: const Color(0xFFFFB300),
+            margin: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF1F2937).withValues(alpha: 0.06),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
             child: TabBar(
               controller: _tab,
-              indicatorColor: Colors.white,
-              indicatorWeight: 3,
+              indicatorSize: TabBarIndicatorSize.tab,
+              dividerColor: Colors.transparent,
+              indicator: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFF8A65), Color(0xFFFF7043)],
+                ),
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFF7043).withValues(alpha: 0.35),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
               labelColor: Colors.white,
-              unselectedLabelColor: Colors.white70,
+              unselectedLabelColor: const Color(0xFF6B7280),
+              splashBorderRadius: BorderRadius.circular(14),
               labelStyle: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,

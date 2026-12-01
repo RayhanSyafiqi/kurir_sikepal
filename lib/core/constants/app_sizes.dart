@@ -10,10 +10,10 @@ class AppSizes {
   static const xxl = 32.0;
 
   // Radius
-  static const radiusSm = 8.0;
-  static const radiusMd = 12.0;
-  static const radiusLg = 14.0;
-  static const radiusXl = 20.0;
+  static const radiusSm = 10.0;
+  static const radiusMd = 14.0;
+  static const radiusLg = 18.0;
+  static const radiusXl = 22.0;
   static const radiusRound = 999.0;
 
   // Font

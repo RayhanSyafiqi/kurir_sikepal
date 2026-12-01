@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:camera/camera.dart' show XFile;
 import '../../core/constants/app_sizes.dart';
 import '../../core/network/api_client.dart';
 import '../../core/utils/image_stamp.dart';
+import 'face_capture_screen.dart';
 
 class AttendanceSheet extends StatefulWidget {
   const AttendanceSheet({super.key});
@@ -67,14 +68,7 @@ class _AttendanceSheetState extends State<AttendanceSheet> {
       if (!mounted) return;
 
       // 2. Ambil Foto
-      final ImagePicker picker = ImagePicker();
-      final XFile? picked = await picker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        imageQuality: 50,
-        maxWidth: 1080,
-        maxHeight: 1080,
-      );
+      final XFile? picked = await FaceCaptureScreen.open(context);
 
       if (picked == null) {
         setState(() => _loading = false);

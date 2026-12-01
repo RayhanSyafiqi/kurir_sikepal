@@ -21,12 +21,13 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = loading
-        ? const SizedBox(
+        ? SizedBox(
             width: 20,
             height: 20,
             child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
+              strokeWidth: 2.4,
+              strokeCap: StrokeCap.round,
+              color: outlined ? AppColors.accent : Colors.white,
             ),
           )
         : Row(
@@ -34,7 +35,7 @@ class AppButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: AppSizes.iconSm + 2),
+                Icon(icon, size: AppSizes.iconMd),
                 const SizedBox(width: AppSizes.sm),
               ],
               Text(label),
@@ -48,12 +49,19 @@ class AppButton extends StatelessWidget {
       );
     }
 
-    return FilledButton(
-      onPressed: loading ? null : onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.primary,
+    final enabled = !loading && onPressed != null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        boxShadow: enabled ? AppColors.glow(AppColors.accent) : null,
       ),
-      child: child,
+      child: FilledButton(
+        onPressed: loading ? null : onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.accent,
+        ),
+        child: child,
+      ),
     );
   }
 }

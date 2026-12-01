@@ -19,19 +19,46 @@ class ErrorState extends StatelessWidget {
       padding: const EdgeInsets.all(AppSizes.xl),
       children: [
         const SizedBox(height: AppSizes.xxl),
-        const Icon(Icons.cloud_off,
-            size: AppSizes.iconXxl, color: AppColors.textHint),
+        Center(
+          child: Container(
+            width: 104,
+            height: 104,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.dangerLight,
+            ),
+            child: const Icon(
+              Icons.cloud_off_rounded,
+              size: 48,
+              color: AppColors.danger,
+            ),
+          ),
+        ),
         const SizedBox(height: AppSizes.lg),
+        const Text(
+          'Oops, terjadi kesalahan',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            height: 1.4,
+          ),
         ),
-        const SizedBox(height: AppSizes.lg),
+        const SizedBox(height: AppSizes.xl),
         Center(
-          child: FilledButton.tonal(
+          child: FilledButton.icon(
             onPressed: onRetry,
-            child: const Text(AppStrings.retry),
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+            label: const Text(AppStrings.retry),
           ),
         ),
       ],
