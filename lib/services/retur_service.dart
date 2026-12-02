@@ -5,10 +5,19 @@ import '../models/order_model.dart';
 class ReturService {
   ReturService._();
 
-  static Future<List<Order>> getList({int page = 1, int limit = 100}) async {
+  /// [assignedRoutes] true → order dari jalur yang di-assign hari ini.
+  static Future<List<Order>> getList({
+    int page = 1,
+    int limit = 100,
+    bool assignedRoutes = false,
+  }) async {
     final res = await ApiClient.get(
       ApiConfig.retur,
-      query: {'page': '$page', 'limit': '$limit'},
+      query: {
+        'page': '$page',
+        'limit': '$limit',
+        if (assignedRoutes) 'scope': 'assigned',
+      },
     );
     return (res['data'] as List)
         .cast<Map<String, dynamic>>()

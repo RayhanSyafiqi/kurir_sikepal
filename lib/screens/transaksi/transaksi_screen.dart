@@ -13,6 +13,7 @@ import '../home/widgets/payment_method_card.dart';
 import '../../widgets/yellow_header.dart';
 import '../../widgets/loading_state.dart';
 import '../../widgets/date_nav_bar.dart';
+import '../../widgets/store_search.dart';
 
 class TransaksiScreen extends StatefulWidget {
   const TransaksiScreen({super.key});
@@ -24,15 +25,21 @@ class TransaksiScreen extends StatefulWidget {
 class _TransaksiScreenState extends State<TransaksiScreen> {
   bool _loading = true;
   User? _user;
+
+  /// Semua order pada tanggal terpilih (jalur yang di-assign hari ini).
+  List<Order> _dayOrders = [];
   List<Order> _allUnpaidOrders = [];
-  // Order lunas pada tanggal terpilih (untuk kartu Cash vs Transfer)
+  // Order lunas pada tanggal terpilih
   List<Order> _paidOrders = [];
-  // Tagihan dari order sehari sebelum tanggal terpilih (untuk KPI "TGK KEMARIN")
-  List<Order> _prevDayUnpaidOrders = [];
   List<Store> _stores = [];
 
   // Tanggal order yang ditagih (default: kemarin)
   DateTime _selectedDate = DateTime.now().subtract(const Duration(days: 1));
+
+  // Pencarian nama toko
+  bool _searching = false;
+  String _query = '';
+  final _searchCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -40,11 +47,28 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) _clearSearch();
+    });
+  }
+
+  void _clearSearch() {
+    _query = '';
+    _searchCtrl.clear();
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
       final d = _selectedDate;
-      final prev = d.subtract(const Duration(days: 1));
       final results = await Future.wait([
         AuthService.me(),
         // Semua status bayar pada tanggal ini → dipisah lunas / belum lunas
@@ -52,12 +76,7 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
           startDate: DateTime.utc(d.year, d.month, d.day),
           endDate: DateTime.utc(d.year, d.month, d.day, 23, 59, 59),
           limit: 500,
-        ),
-        OrderService.getAll(
-          paymentStatus: 'UNPAID',
-          startDate: DateTime.utc(prev.year, prev.month, prev.day),
-          endDate: DateTime.utc(prev.year, prev.month, prev.day, 23, 59, 59),
-          limit: 500,
+          assignedRoutes: true,
         ),
         StoreService.getAll(limit: 500),
       ]);
@@ -65,12 +84,11 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
       if (mounted) {
         setState(() {
           _user = results[0] as User;
-          final dayOrders = results[1] as List<Order>;
+          _dayOrders = results[1] as List<Order>;
           _allUnpaidOrders =
-              dayOrders.where((o) => o.paymentStatus == 'UNPAID').toList();
-          _paidOrders = dayOrders.where((o) => o.isPaid).toList();
-          _prevDayUnpaidOrders = results[2] as List<Order>;
-          _stores = results[3] as List<Store>;
+              _dayOrders.where((o) => o.paymentStatus == 'UNPAID').toList();
+          _paidOrders = _dayOrders.where((o) => o.isPaid).toList();
+          _stores = results[2] as List<Store>;
         });
       }
     } catch (e) {
@@ -83,28 +101,23 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     }
   }
 
-  int _getStoreUnpaidCount(String storeId) {
-    return _allUnpaidOrders
-        .where((o) =>
-            o.store?.id == storeId &&
-            (o.hasDeliveryProof || o.status == 'COMPLETED'))
-        .length;
-  }
+  // ============ PER TOKO ============
+  bool _isDelivered(Order o) => o.hasDeliveryProof || o.status == 'COMPLETED';
 
-  double _getStorePiutang(String storeId) {
-    return _allUnpaidOrders
-        .where((o) =>
-            o.store?.id == storeId &&
-            (o.hasDeliveryProof || o.status == 'COMPLETED'))
-        .fold(0.0, (sum, o) => sum + o.totalAmount);
-  }
+  List<Order> _storeUnpaid(String storeId) => _allUnpaidOrders
+      .where((o) => o.store?.id == storeId && _isDelivered(o))
+      .toList();
+
+  List<Order> _storePaid(String storeId) =>
+      _paidOrders.where((o) => o.store?.id == storeId).toList();
+
+  int _getStoreUnpaidCount(String storeId) => _storeUnpaid(storeId).length;
+
+  double _getStorePiutang(String storeId) =>
+      _storeUnpaid(storeId).fold(0.0, (sum, o) => sum + o.totalAmount);
 
   bool _isStoreWarning(String storeId, String? paymentMethod) {
-    final storeUnpaid = _allUnpaidOrders
-        .where((o) =>
-            o.store?.id == storeId &&
-            (o.hasDeliveryProof || o.status == 'COMPLETED'))
-        .toList();
+    final storeUnpaid = _storeUnpaid(storeId);
     if (storeUnpaid.isEmpty) return false;
     final oldest =
         storeUnpaid.reduce((a, b) => a.date.isBefore(b.date) ? a : b);
@@ -119,42 +132,48 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     return false;
   }
 
-  List<Order> get _deliveredUnpaidOrders => _allUnpaidOrders
-      .where((o) => o.hasDeliveryProof || o.status == 'COMPLETED')
-      .toList();
-
-  int get _totalNotaTagihan => _deliveredUnpaidOrders.length;
-
-  /// Nota tagihan dari order sehari sebelum tanggal yang dipilih.
-  int get _totalNotaTagihanKemarin => _prevDayUnpaidOrders
-      .where((o) => o.hasDeliveryProof || o.status == 'COMPLETED')
-      .length;
-
-  int get _warningStoresCount {
-    final warningIds = <String>{};
-    for (final o in _deliveredUnpaidOrders) {
-      if (_isStoreWarning(o.store?.id ?? '', o.store?.paymentMethod)) {
-        if (o.store?.id != null) warningIds.add(o.store!.id);
-      }
-    }
-    return warningIds.length;
+  StoreBillingStatus _billingStatus(String storeId) {
+    if (_getStoreUnpaidCount(storeId) > 0) return StoreBillingStatus.toCollect;
+    if (_storePaid(storeId).isNotEmpty) return StoreBillingStatus.collected;
+    return StoreBillingStatus.none;
   }
 
-  int get _totalSisaProducts =>
-      _deliveredUnpaidOrders.fold(0, (s, o) => s + o.sisaQuantity);
-  double get _weeklyPerformance => 0.0;
-  double get _totalAmount =>
+  // ============ RINGKASAN ============
+  List<Order> get _deliveredUnpaidOrders =>
+      _allUnpaidOrders.where(_isDelivered).toList();
+
+  int get _warningStoresCount =>
+      _stores.where((s) => _isStoreWarning(s.id, s.paymentMethod)).length;
+
+  /// Sisa produk = total retur semua toko pada tanggal ini.
+  int get _totalReturQty => _dayOrders.fold(0, (s, o) => s + o.returQuantity);
+
+  double get _collectedAmount =>
+      _paidOrders.fold(0.0, (s, o) => s + o.totalAmount);
+
+  double get _totalPiutang =>
       _deliveredUnpaidOrders.fold(0.0, (s, o) => s + o.totalAmount);
-  double get _totalPiutang => _totalAmount;
 
   List<Order> get _cashOrders =>
       _paidOrders.where((o) => o.paymentMethod == 'CASH').toList();
   List<Order> get _transferOrders =>
       _paidOrders.where((o) => o.paymentMethod == 'TRANSFER').toList();
 
-  /// Toko yang punya tagihan, diurutkan: warning dulu, lalu piutang terbesar.
-  List<Store> get _sortedStoresWithBill {
-    final list = _stores.where((s) => _getStoreUnpaidCount(s.id) > 0).toList();
+  // ============ DAFTAR TOKO ============
+  bool _matchesQuery(Store s) {
+    final q = _query.trim().toLowerCase();
+    return q.isEmpty || (s.name ?? '').toLowerCase().contains(q);
+  }
+
+  int _byName(Store a, Store b) => (a.name ?? '').compareTo(b.name ?? '');
+
+  /// Perlu ditagih: lewat tenggat dulu, lalu piutang terbesar.
+  List<Store> get _toCollectStores {
+    final list = _stores
+        .where((s) =>
+            _billingStatus(s.id) == StoreBillingStatus.toCollect &&
+            _matchesQuery(s))
+        .toList();
     list.sort((a, b) {
       final aw = _isStoreWarning(a.id, a.paymentMethod);
       final bw = _isStoreWarning(b.id, b.paymentMethod);
@@ -164,11 +183,18 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     return list;
   }
 
-  List<Store> get _storesWithoutBill =>
-      _stores.where((s) => _getStoreUnpaidCount(s.id) == 0).toList();
+  List<Store> _storesWith(StoreBillingStatus status) => _stores
+      .where((s) => _billingStatus(s.id) == status && _matchesQuery(s))
+      .toList()
+    ..sort(_byName);
 
   @override
   Widget build(BuildContext context) {
+    final toCollect = _toCollectStores;
+    final collected = _storesWith(StoreBillingStatus.collected);
+    final none = _storesWith(StoreBillingStatus.none);
+    final noResult = toCollect.isEmpty && collected.isEmpty && none.isEmpty;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7FB),
       appBar: PreferredSize(
@@ -196,13 +222,12 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                   const SizedBox(height: AppSizes.md),
                   TransaksiSummaryCard(
                     user: _user,
-                    totalNotaTagihan: _totalNotaTagihan,
-                    totalNotaTagihanKemarin: _totalNotaTagihanKemarin,
+                    collectedNota: _paidOrders.length,
+                    uncollectedNota: _deliveredUnpaidOrders.length,
                     warningStores: _warningStoresCount,
-                    totalSisaProducts: _totalSisaProducts,
-                    weeklyPerformance: _weeklyPerformance,
-                    totalAmount: _totalAmount,
-                    totalPiutang: _totalPiutang,
+                    returQty: _totalReturQty,
+                    collectedAmount: _collectedAmount,
+                    piutangAmount: _totalPiutang,
                   ),
                   const SizedBox(height: AppSizes.md),
                   PaymentMethodCard(
@@ -214,91 +239,37 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                     transferCount: _transferOrders.length,
                   ),
                   const SizedBox(height: AppSizes.lg),
-                  _sectionHeader(
-                    title: 'DAFTAR TOKO',
-                    subtitle: _warningStoresCount > 0
-                        ? '$_warningStoresCount toko perlu ditagih segera'
-                        : _totalNotaTagihan == 0
-                            ? 'Tidak ada tagihan dari order tanggal ini'
-                            : 'Semua tagihan masih dalam batas waktu',
-                    icon: Icons.receipt_long_rounded,
-                    trailing: _BillingPill(
-                      count: _totalNotaTagihan,
-                      isWarning: _warningStoresCount > 0,
+                  _sectionHeader(),
+                  if (_searching)
+                    StoreSearchField(
+                      controller: _searchCtrl,
+                      onChanged: (v) => setState(() => _query = v),
+                      onClear: () => setState(_clearSearch),
                     ),
-                  ),
                   const SizedBox(height: AppSizes.md),
                   if (_stores.isEmpty)
                     const _EmptyState(
                       icon: Icons.store_mall_directory_outlined,
                       title: 'Belum ada toko',
-                      message: 'Data toko belum tersedia.',
+                      message: 'Tidak ada jalur yang di-assign hari ini.',
+                    )
+                  else if (noResult)
+                    _EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'Toko tidak ditemukan',
+                      message: 'Tidak ada toko dengan nama "${_query.trim()}".',
                     )
                   else ...[
-                    ..._sortedStoresWithBill.map((store) => Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                              AppSizes.lg, 0, AppSizes.lg, AppSizes.md),
-                          child: _StoreTileWrapper(
-                            isWarning:
-                                _isStoreWarning(store.id, store.paymentMethod),
-                            child: StoreSummaryCard(
-                              store: store,
-                              todayOrder: null,
-                              totalNota: _getStoreUnpaidCount(store.id),
-                              totalPiutang: _getStorePiutang(store.id),
-                              isWarning: _isStoreWarning(
-                                  store.id, store.paymentMethod),
-                              onTap: () async {
-                                await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => StoreDetailScreen(
-                                        store: store, mode: 'TRANSACTION'),
-                                  ),
-                                );
-                                _load();
-                              },
-                            ),
-                          ),
-                        )),
-                    if (_storesWithoutBill.isNotEmpty) ...[
-                      const Padding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: AppSizes.lg, vertical: AppSizes.sm),
-                        child: Text(
-                          '—  TOKO TANPA TAGIHAN  —',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF9CA3AF),
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                      ),
-                      ..._storesWithoutBill.map((store) => Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                                AppSizes.lg, 0, AppSizes.lg, AppSizes.md),
-                            child: Opacity(
-                              opacity: 0.75,
-                              child: StoreSummaryCard(
-                                store: store,
-                                todayOrder: null,
-                                totalNota: 0,
-                                totalPiutang: 0,
-                                isWarning: false,
-                                onTap: () async {
-                                  await Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => StoreDetailScreen(
-                                          store: store, mode: 'TRANSACTION'),
-                                    ),
-                                  );
-                                  _load();
-                                },
-                              ),
-                            ),
+                    ...toCollect.map(_storeTile),
+                    if (collected.isNotEmpty) ...[
+                      _groupLabel('SUDAH DITAGIH'),
+                      ...collected.map(_storeTile),
+                    ],
+                    if (none.isNotEmpty) ...[
+                      _groupLabel('BELUM ADA TAGIHAN'),
+                      ...none.map((s) => Opacity(
+                            opacity: 0.7,
+                            child: _storeTile(s),
                           )),
                     ],
                   ],
@@ -308,122 +279,107 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     );
   }
 
-  Widget _sectionHeader({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    Widget? trailing,
-  }) {
+  Widget _storeTile(Store store) {
+    final warning = _isStoreWarning(store.id, store.paymentMethod);
+    final paid = _storePaid(store.id);
+    return Padding(
+      padding:
+          const EdgeInsets.fromLTRB(AppSizes.lg, 0, AppSizes.lg, AppSizes.md),
+      child: StoreSummaryCard(
+        store: store,
+        billingStatus: _billingStatus(store.id),
+        totalNota: _getStoreUnpaidCount(store.id),
+        totalPiutang: _getStorePiutang(store.id),
+        paidNota: paid.length,
+        paidAmount: paid.fold(0.0, (s, o) => s + o.totalAmount),
+        isWarning: warning,
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  StoreDetailScreen(store: store, mode: 'TRANSACTION'),
+            ),
+          );
+          if (mounted) _load();
+        },
+      ),
+    );
+  }
+
+  Widget _groupLabel(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSizes.lg, AppSizes.sm, AppSizes.lg, AppSizes.md),
+        child: Row(
+          children: [
+            const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF9CA3AF),
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ),
+            const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+          ],
+        ),
+      );
+
+  Widget _sectionHeader() {
+    final warning = _warningStoresCount;
+    final toCollect = _stores
+        .where((s) => _billingStatus(s.id) == StoreBillingStatus.toCollect)
+        .length;
+    final subtitle = warning > 0
+        ? '$warning toko lewat tenggat pembayaran'
+        : toCollect > 0
+            ? '$toCollect toko perlu ditagih'
+            : 'Tidak ada toko yang perlu ditagih';
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.lg),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFCA28), Color(0xFFFFA000)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFFFA000).withValues(alpha: 0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Icon(icon, size: 18, color: Colors.white),
-          ),
-          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
+                const Text(
+                  'Daftar Toko',
+                  style: TextStyle(
+                    fontSize: 17,
                     fontWeight: FontWeight.w900,
                     color: Color(0xFF111827),
-                    letterSpacing: 0.4,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
                   style: TextStyle(
-                    fontSize: 11,
-                    color: _warningStoresCount > 0
+                    fontSize: 12,
+                    color: warning > 0
                         ? const Color(0xFFDC2626)
                         : const Color(0xFF6B7280),
-                    fontWeight: _warningStoresCount > 0
-                        ? FontWeight.w600
-                        : FontWeight.normal,
+                    fontWeight:
+                        warning > 0 ? FontWeight.w600 : FontWeight.normal,
                   ),
                 ),
               ],
             ),
           ),
-          if (trailing != null) trailing,
+          _BillingPill(
+            count: _deliveredUnpaidOrders.length,
+            isWarning: warning > 0,
+          ),
+          const SizedBox(width: 8),
+          SearchToggleButton(active: _searching, onTap: _toggleSearch),
         ],
       ),
-    );
-  }
-}
-
-/// Wrapper status tagihan (warning / normal) per toko.
-class _StoreTileWrapper extends StatelessWidget {
-  final bool isWarning;
-  final Widget child;
-
-  const _StoreTileWrapper({required this.isWarning, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        child,
-        if (isWarning)
-          Positioned(
-            top: 8,
-            right: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFEF4444), Color(0xFFDC2626)],
-                ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFDC2626).withValues(alpha: 0.35),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.warning_amber_rounded,
-                      size: 12, color: Colors.white),
-                  SizedBox(width: 4),
-                  Text(
-                    'Jatuh Tempo',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
     );
   }
 }
@@ -436,43 +392,27 @@ class _BillingPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = isWarning ? const Color(0xFFDC2626) : const Color(0xFF16A34A);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: isWarning ? const Color(0xFFFEF2F2) : const Color(0xFFF0FDF4),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(
-          color: isWarning ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
-        ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1F2937).withValues(alpha: 0.05),
-            blurRadius: 10,
+            color: const Color(0xFF1F2937).withValues(alpha: 0.06),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Row(
-        children: [
-          Icon(
-            isWarning
-                ? Icons.notifications_active_rounded
-                : Icons.check_circle_rounded,
-            size: 14,
-            color:
-                isWarning ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            '$count nota',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color:
-                  isWarning ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
-            ),
-          ),
-        ],
+      child: Text(
+        '$count nota',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
       ),
     );
   }

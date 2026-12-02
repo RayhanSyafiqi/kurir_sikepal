@@ -1,16 +1,35 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/product_style.dart';
 import '../../../models/order_model.dart';
 import '../../../models/store_model.dart';
+
+/// Status tagihan toko di halaman Transaksi.
+enum StoreBillingStatus {
+  /// Sudah terkirim, belum ditagih.
+  toCollect,
+
+  /// Semua nota sudah ditagih (lunas).
+  collected,
+
+  /// Belum ada nota yang bisa ditagih.
+  none,
+}
 
 class StoreSummaryCard extends StatelessWidget {
   final Store store;
   final Order? todayOrder;
-  final int totalNota; // ✅ Tambahan: Jumlah Nota
-  final double totalPiutang; // Total Uang
+  final int totalNota; // Jumlah nota tagihan
+  final double totalPiutang; // Total uang tagihan
   final bool isWarning;
   final VoidCallback? onTap;
+
+  /// Diisi di halaman Transaksi → kartu tampil dalam mode tagihan
+  /// (status tagihan, tanpa daftar produk).
+  final StoreBillingStatus? billingStatus;
+  final int paidNota; // Nota yang sudah lunas
+  final double paidAmount; // Uang yang sudah ditagih
 
   const StoreSummaryCard({
     super.key,
@@ -20,9 +39,26 @@ class StoreSummaryCard extends StatelessWidget {
     this.totalPiutang = 0,
     this.isWarning = false,
     this.onTap,
+    this.billingStatus,
+    this.paidNota = 0,
+    this.paidAmount = 0,
   });
 
-  bool get _hasOrderToday => todayOrder != null;
+  bool get _isBilling => billingStatus != null;
+
+  static const _ink = Color(0xFF111827);
+  static const _body = Color(0xFF374151);
+  static const _muted = Color(0xFF9CA3AF);
+  static const _accent = Color(0xFFF57C00);
+
+  bool get _hasOrder => todayOrder != null;
+
+  /// Sudah terkirim = selesai atau sudah ada bukti kirim.
+  bool get _isDelivered =>
+      todayOrder != null &&
+      (todayOrder!.status == 'COMPLETED' || todayOrder!.hasDeliveryProof);
+
+  Color get _tone => isWarning ? const Color(0xFFDC2626) : _accent;
 
   @override
   Widget build(BuildContext context) {
@@ -46,174 +82,146 @@ class StoreSummaryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ============ 1. HEADER (Nama Toko & Status) ============
+              // ============ NAMA + GRADE | STATUS ============
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    margin: const EdgeInsets.only(right: 10),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: isWarning
-                            ? const [Color(0xFFEF4444), Color(0xFFDC2626)]
-                            : const [Color(0xFFFFCA28), Color(0xFFFFA000)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(Icons.storefront_rounded,
-                        color: Colors.white, size: 22),
-                  ),
                   Expanded(
-                    child: Text(
-                      (store.name ?? 'Tanpa Nama').toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: isWarning
-                            ? Colors.red.shade900
-                            : const Color(0xFF111827),
-                        height: 1.2,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (store.name ?? 'Tanpa Nama').toUpperCase(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: isWarning ? Colors.red.shade900 : _ink,
+                            height: 1.25,
+                          ),
+                        ),
+                        if (store.grade != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Grade ${store.grade}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1976D2),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  _deliveryStatusBadge(),
+                  const SizedBox(width: 10),
+                  _statusPill(),
                 ],
               ),
 
-              // ============ 2. TOTAL NOTA PIUTANG (Di Bawah Status) ============
+              // ============ NOTA TAGIHAN (halaman transaksi) ============
               if (totalNota > 0) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color:
                         isWarning ? Colors.red.shade50 : Colors.orange.shade50,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isWarning
-                          ? Colors.red.shade200
-                          : Colors.orange.shade200,
-                    ),
                   ),
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    children: [
-                      Icon(
-                        Icons.receipt_long_rounded,
-                        size: 14,
-                        color: isWarning ? Colors.red : Colors.orange.shade800,
-                      ),
-                      Text(
-                        'Nota Tagihan: $totalNota', // ✅ Tampilkan Jumlah Nota
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: isWarning
-                              ? Colors.red.shade700
-                              : Colors.orange.shade900,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: isWarning
+                              ? 'Lewat tenggat • $totalNota nota  '
+                              : 'Belum ditagih: $totalNota nota  ',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: isWarning
+                                ? Colors.red.shade700
+                                : Colors.orange.shade900,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '(${Formatters.currency(totalPiutang)})', // ✅ Tampilkan Total Uang dalam kurung
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isWarning
-                              ? Colors.red.shade500
-                              : Colors.orange.shade700,
+                        TextSpan(
+                          text: Formatters.currency(totalPiutang),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: isWarning
+                                ? Colors.red.shade500
+                                : Colors.orange.shade700,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ],
-              const SizedBox(height: 10),
 
-              // ============ 3. GRADE + KATEGORI ============
-              Row(
-                children: [
-                  if (store.grade != null)
-                    _badge('Grade ${store.grade}', const Color(0xFF1976D2)),
-                  if (store.grade != null && store.category != null)
-                    const SizedBox(width: 6),
-                  if (store.category != null)
-                    _badge(Formatters.category(store.category),
-                        const Color(0xFFF57C00)),
-                ],
-              ),
-              const SizedBox(height: 10),
+              // ============ SUDAH DITAGIH (halaman transaksi) ============
+              if (_isBilling && paidNota > 0) ...[
+                SizedBox(height: totalNota > 0 ? 6 : 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Sudah ditagih: $paidNota nota  ',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF15803D),
+                          ),
+                        ),
+                        TextSpan(
+                          text: Formatters.currency(paidAmount),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF16A34A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
 
-              // ============ 4. PIC ============
+              // ============ KATEGORI ============
+              if (store.category != null) ...[
+                const SizedBox(height: 10),
+                _tag(Formatters.category(store.category)),
+              ],
+
+              // ============ INFO ============
+              const SizedBox(height: 12),
               if (store.picName != null && store.picName!.isNotEmpty)
-                _infoRow(Icons.person_outline, store.picName!, store.picPhone),
-
-              // ============ 5. ALAMAT ============
+                _infoRow(Icons.person_outline_rounded, store.picName!,
+                    store.picPhone),
               if (store.address != null && store.address!.isNotEmpty)
                 _infoRow(
                     Icons.location_on_outlined, store.address!, store.city),
-
-              // ============ 6. HARGA PRODUK TOKO INI ============
               _infoRow(
-                Icons.local_offer_outlined,
-                'Harga: ${Formatters.price(store.price)}/pcs',
+                Icons.sell_outlined,
+                '${Formatters.price(store.price)}/pcs',
                 Formatters.paymentMethod(store.paymentMethod),
               ),
 
-              // ============ 7. PRODUK DIKIRIM HARI INI ============
-              const SizedBox(height: 4),
-              Divider(color: Colors.grey.shade200, height: 1),
-              const SizedBox(height: 10),
-
-              if (_hasOrderToday) _produkSection() else _emptyProdukSection(),
-
-              // ============ 8. FOOTER ============
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
-                decoration: BoxDecoration(
-                  color: isWarning
-                      ? Colors.red.withValues(alpha: 0.08)
-                      : const Color(0xFFF57C00).withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      _hasOrderToday
-                          ? Icons.local_shipping_rounded
-                          : Icons.alt_route_rounded,
-                      size: 14,
-                      color: isWarning ? Colors.red : const Color(0xFFF57C00),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _hasOrderToday
-                          ? 'Lihat Pengiriman Hari Ini'
-                          : 'Buat Orderan Baru',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isWarning ? Colors.red : const Color(0xFFF57C00),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 18,
-                      color: isWarning ? Colors.red : const Color(0xFFF57C00),
-                    ),
-                  ],
-                ),
-              ),
+              // ============ PRODUK (mode pengiriman) ============
+              if (!_isBilling) ...[
+                const SizedBox(height: 6),
+                const Divider(color: Color(0xFFF1F2F4), height: 1),
+                const SizedBox(height: 12),
+                if (_hasOrder) _produkSection() else _emptyProduk(),
+              ],
             ],
           ),
         ),
@@ -221,87 +229,67 @@ class StoreSummaryCard extends StatelessWidget {
     );
   }
 
-  // ============ SECTION PRODUK ============
+  // ============ PRODUK ============
   Widget _produkSection() {
-    final items = todayOrder!.items.where((i) => i.quantity > 0).toList();
     final order = todayOrder!;
+    final products = <String, int>{};
+    for (final i in order.items.where((i) => i.quantity > 0)) {
+      final name = i.productName ?? '-';
+      products[name] = (products[name] ?? 0) + i.quantity;
+    }
+    final qty = _isDelivered ? order.shippedQuantity : order.totalQuantity;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(
-              Icons.inventory_2_outlined,
-              size: 14,
-              color: isWarning ? Colors.red : const Color(0xFFF57C00),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              'PRODUK DIKIRIM',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: isWarning ? Colors.red : const Color(0xFFF57C00),
-                letterSpacing: 0.5,
-              ),
-            ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: isWarning ? Colors.red.shade50 : const Color(0xFFFFF3E0),
-                borderRadius: BorderRadius.circular(10),
-              ),
+            Expanded(
               child: Text(
-                '${order.totalQuantity} pcs',
+                _isDelivered ? 'PRODUK TERKIRIM' : 'PRODUK YANG HARUS DIKIRIM',
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
-                  color: isWarning ? Colors.red : const Color(0xFFE65100),
+                  color: _isDelivered ? const Color(0xFF2E7D32) : _tone,
+                  letterSpacing: 0.6,
                 ),
+              ),
+            ),
+            Text(
+              '$qty pcs',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: _ink,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        if (items.isEmpty)
+        const SizedBox(height: 10),
+        if (products.isEmpty)
           const Text(
             'Belum ada produk',
-            style: TextStyle(
-              fontSize: 11,
-              fontStyle: FontStyle.italic,
-              color: Color(0xFF9CA3AF),
-            ),
+            style: TextStyle(fontSize: 11, color: _muted),
           )
         else
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: items
-                .map((item) =>
-                    _productChip(item.productName ?? '-', item.quantity))
-                .toList(),
-          ),
-        const SizedBox(height: 8),
+          ProductChipGrid(products: products),
+        const SizedBox(height: 12),
         Row(
           children: [
-            const Icon(Icons.payments_outlined,
-                size: 13, color: Color(0xFF6B7280)),
-            const SizedBox(width: 6),
             const Text(
               'Total',
               style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF6B7280)),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF6B7280),
+              ),
             ),
             const Spacer(),
             Text(
               Formatters.currency(order.totalAmount),
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
                 color: isWarning ? Colors.red : const Color(0xFF2E7D32),
               ),
             ),
@@ -311,85 +299,88 @@ class StoreSummaryCard extends StatelessWidget {
     );
   }
 
-  Widget _emptyProdukSection() {
-    return Row(
-      children: [
-        const Icon(Icons.inventory_2_outlined,
-            size: 14, color: Color(0xFF9CA3AF)),
-        const SizedBox(width: 6),
-        Text(
-          'Tidak ada orderan di tanggal ini',
-          style: TextStyle(
-            fontSize: 11,
-            fontStyle: FontStyle.italic,
-            color: Colors.grey.shade500,
-          ),
-        ),
-      ],
+  Widget _emptyProduk() {
+    return Text(
+      'Tidak ada orderan di tanggal ini',
+      style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
     );
   }
 
-  Widget _deliveryStatusBadge() {
-    if (isWarning) {
-      return _badgePill('TENGGAT LEWAT', Colors.red, Icons.error_outline);
+  // ============ STATUS ============
+  Widget _statusPill() {
+    switch (billingStatus) {
+      case StoreBillingStatus.toCollect:
+        return _pill('PERLU DITAGIH', isWarning ? Colors.red : _accent);
+      case StoreBillingStatus.collected:
+        return _pill('SUDAH DITAGIH', const Color(0xFF2E7D32));
+      case StoreBillingStatus.none:
+        return _pill('BELUM ADA TAGIHAN', _muted);
+      case null:
+        break;
     }
-    if (!_hasOrderToday) {
-      return _badgePill(
-          'TIDAK ADA ORDER', const Color(0xFF9CA3AF), Icons.info_outline);
-    }
+    if (isWarning) return _pill('TENGGAT LEWAT', Colors.red);
+    if (!_hasOrder) return _pill('TIDAK ADA ORDER', _muted);
 
-    final status = todayOrder!.status;
-    if (status == 'COMPLETED') {
-      return _badgePill(
-          'SUDAH KIRIM', const Color(0xFF2E7D32), Icons.check_circle);
+    switch (todayOrder!.status) {
+      case 'COMPLETED':
+        return _pill('SUDAH KIRIM', const Color(0xFF2E7D32));
+      case 'CANCELLED':
+        return _pill('DIBATALKAN', const Color(0xFF616161));
+      case 'DRAFT':
+        return _pill('DRAFT', const Color(0xFF1976D2));
+      default:
+        return _pill('PERLU DIKIRIM', _accent);
     }
-    if (status == 'CANCELLED') {
-      return _badgePill('DIBATALKAN', const Color(0xFF616161), Icons.cancel);
-    }
-    if (status == 'DRAFT') {
-      return _badgePill('DRAFT', const Color(0xFF1976D2), Icons.edit_note);
-    }
-
-    return _badgePill(
-        'PERLU DIKIRIM', const Color(0xFFF57C00), Icons.local_shipping_rounded);
   }
 
-  Widget _badgePill(String label, Color color, IconData icon) {
+  Widget _pill(String label, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 11),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-              color: color,
-              letterSpacing: 0.4,
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          color: color,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+
+  // ============ HELPER ============
+  Widget _tag(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: _accent.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: _accent,
+          letterSpacing: 0.3,
+        ),
       ),
     );
   }
 
   Widget _infoRow(IconData icon, String primary, String? secondary) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(icon, size: 14, color: const Color(0xFF9CA3AF)),
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 14, color: _muted),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -398,23 +389,20 @@ class StoreSummaryCard extends StatelessWidget {
               children: [
                 Text(
                   primary,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF374151),
-                    fontWeight: FontWeight.w600,
-                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: _body,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 if (secondary != null && secondary.isNotEmpty)
                   Text(
                     secondary,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF9CA3AF),
-                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: _muted),
                   ),
               ],
             ),
@@ -422,89 +410,5 @@ class StoreSummaryCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Widget _badge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: color,
-          letterSpacing: 0.3,
-        ),
-      ),
-    );
-  }
-
-  Widget _productChip(String name, int qty) {
-    final color = _colorForProduct(name);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 22,
-            height: 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              '$qty',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            _shortName(name),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: color,
-              letterSpacing: 0.2,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _shortName(String name) {
-    final words = name.toUpperCase().split(' ');
-    if (words.length >= 2) {
-      final second = words[1].length >= 3 ? words[1].substring(0, 3) : words[1];
-      return '${words[0]} $second';
-    }
-    return name.toUpperCase();
-  }
-
-  Color _colorForProduct(String name) {
-    final n = name.toLowerCase();
-    if (n.contains('tuna') && n.contains('ped')) return const Color(0xFFD81B60);
-    if (n.contains('tuna') && n.contains('may')) return const Color(0xFF1976D2);
-    if (n.contains('ayam') && n.contains('may')) return const Color(0xFFF57C00);
-    if (n.contains('ayam') && n.contains('ped')) return const Color(0xFFD32F2F);
-    if (n.contains('menu') || n.contains('bulan')) {
-      return const Color(0xFF388E3C);
-    }
-    return const Color(0xFF616161);
   }
 }

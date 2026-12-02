@@ -44,6 +44,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
       final list = await OrderService.getAll(
         storeId: widget.storeId,
         limit: 500,
+        assignedRoutes: true,
       );
       if (mounted) {
         setState(() {

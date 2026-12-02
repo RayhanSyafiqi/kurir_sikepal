@@ -3,7 +3,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/formatters.dart';
 
-/// Kartu ringkasan uang yang sudah diterima, dipisah per metode pembayaran.
+/// Kartu uang yang diterima kurir. Total hanya dari CASH, karena pembayaran
+/// TRANSFER langsung masuk ke rekening perusahaan (tidak dipegang kurir).
 class PaymentMethodCard extends StatelessWidget {
   final double cashAmount;
   final int cashCount;
@@ -23,8 +24,10 @@ class PaymentMethodCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final total = cashAmount + transferAmount;
-    final cashRatio = total == 0 ? 0.0 : cashAmount / total;
+    // Uang yang dipegang kurir = cash saja
+    final total = cashAmount;
+    final allPaid = cashAmount + transferAmount;
+    final cashRatio = allPaid == 0 ? 0.0 : cashAmount / allPaid;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSizes.lg),
@@ -78,7 +81,7 @@ class PaymentMethodCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Dari order lunas pada tanggal ini',
+            'Uang tunai yang dipegang kurir',
             style: TextStyle(fontSize: 11, color: AppColors.textHint),
           ),
           const SizedBox(height: AppSizes.md),
@@ -88,7 +91,7 @@ class PaymentMethodCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
             child: SizedBox(
               height: 8,
-              child: total == 0
+              child: allPaid == 0
                   ? Container(color: AppColors.border)
                   : Row(
                       children: [
@@ -125,6 +128,7 @@ class PaymentMethodCard extends StatelessWidget {
                   amount: transferAmount,
                   count: transferCount,
                   color: _transferColor,
+                  note: 'Ke rekening perusahaan',
                 ),
               ),
             ],
@@ -140,6 +144,7 @@ class PaymentMethodCard extends StatelessWidget {
     required double amount,
     required int count,
     required Color color,
+    String? note,
   }) {
     return Container(
       padding: const EdgeInsets.all(AppSizes.md),
@@ -162,13 +167,17 @@ class PaymentMethodCard extends StatelessWidget {
                 child: Icon(icon, size: 14, color: Colors.white),
               ),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                  letterSpacing: 0.4,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                    letterSpacing: 0.4,
+                  ),
                 ),
               ),
             ],
@@ -196,6 +205,19 @@ class PaymentMethodCard extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
           ),
+          if (note != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              note,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: color.withValues(alpha: 0.8),
+              ),
+            ),
+          ],
         ],
       ),
     );

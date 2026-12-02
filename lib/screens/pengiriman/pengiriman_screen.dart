@@ -11,9 +11,11 @@ import '../../services/store_service.dart';
 import '../store_detail/store_detail_screen.dart';
 import '../home/widgets/pengiriman_summary_card.dart';
 import '../home/widgets/store_summary_card.dart';
+import 'widgets/pengiriman_preview_sheets.dart';
 import '../../widgets/yellow_header.dart';
 import '../../widgets/loading_state.dart';
 import '../../widgets/date_nav_bar.dart';
+import '../../widgets/store_search.dart';
 import '../order/create_order_sheet.dart';
 import '../order/extra_order_sheet.dart';
 
@@ -34,10 +36,31 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
   // ✅ BARU: tanggal yang sedang dilihat (default: hari ini)
   DateTime _selectedDate = DateTime.now();
 
+  // Pencarian nama toko
+  bool _searching = false;
+  String _query = '';
+  final _searchCtrl = TextEditingController();
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _query = '';
+        _searchCtrl.clear();
+      }
+    });
   }
 
   // ============ HELPERS TANGGAL ============
@@ -111,9 +134,22 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
     return null;
   }
 
-  // ============ GETTER DATA PENGIRIMAN REAL ============
-  int get _totalShippedReal =>
+  // ============ GETTER DATA PENGIRIMAN ============
+  bool _isDone(Order o) => o.status == 'COMPLETED' || o.hasDeliveryProof;
+
+  /// Qty awal pengiriman semua toko (sebelum real kirim diedit).
+  int get _targetQty => _todayOrders.fold(0, (s, o) => s + o.totalQuantity);
+
+  /// Real kirim semua order.
+  int get _realShippedQty =>
       _todayOrders.fold(0, (s, o) => s + o.shippedQuantity);
+
+  /// Qty yang sudah benar-benar terkirim (order selesai).
+  int get _deliveredQty =>
+      _todayOrders.where(_isDone).fold(0, (s, o) => s + o.shippedQuantity);
+
+  /// Total retur semua toko.
+  int get _returQty => _todayOrders.fold(0, (s, o) => s + o.returQuantity);
 
   Map<String, int> get _productSummary {
     final map = <String, int>{};
@@ -129,12 +165,9 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
     return map;
   }
 
-  int get _totalQty => _productSummary.values.fold(0, (a, b) => a + b);
-  int get _totalRemaining => _todayOrders.fold(0, (s, o) => s + o.remaining);
-
   int get _deliveredStores {
     final doneStoreIds = _todayOrders
-        .where((o) => o.status == 'COMPLETED' || o.hasDeliveryProof)
+        .where(_isDone)
         .map((o) => o.store?.id)
         .whereType<String>()
         .toSet();
@@ -149,16 +182,22 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
     list.sort((a, b) {
       final oa = _findTodayOrderForStore(a.id);
       final ob = _findTodayOrderForStore(b.id);
-      final aDone =
-          oa != null && (oa.status == 'COMPLETED' || oa.hasDeliveryProof);
-      final bDone =
-          ob != null && (ob.status == 'COMPLETED' || ob.hasDeliveryProof);
+      final aDone = oa != null && _isDone(oa);
+      final bDone = ob != null && _isDone(ob);
       if (aDone == bDone) {
         return (a.name ?? '').compareTo(b.name ?? '');
       }
       return aDone ? 1 : -1;
     });
     return list;
+  }
+
+  List<Store> get _visibleStores {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _sortedStores;
+    return _sortedStores
+        .where((s) => (s.name ?? '').toLowerCase().contains(q))
+        .toList();
   }
 
   Future<void> _onFabPressed() async {
@@ -352,25 +391,62 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                   PengirimanSummaryCard(
                     user: _user,
                     productSummary: _productSummary,
-                    totalQty: _totalQty,
-                    totalRemaining: _totalRemaining,
-                    totalShippedProducts: _totalShippedReal,
+                    targetQty: _targetQty,
+                    deliveredQty: _deliveredQty,
+                    realShippedQty: _realShippedQty,
+                    returQty: _returQty,
                     totalStoresToday: _stores.length,
                     deliveredStores: _deliveredStores,
                     dailyPerformance: _dailyPerformance,
+                    onProdukTap: () => showPendingProductsSheet(
+                      context,
+                      orders: _todayOrders,
+                    ),
+                    onTokoTap: () => showStoreStatusSheet(
+                      context,
+                      stores: _stores,
+                      orders: _todayOrders,
+                      onStoreTap: (store) async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => StoreDetailScreen(
+                                store: store, mode: 'DELIVERY'),
+                          ),
+                        );
+                        if (mounted) _load();
+                      },
+                    ),
                   ),
                   const SizedBox(height: AppSizes.lg),
                   _sectionHeader(
-                    title: 'DAFTAR TOKO',
-                    subtitle: isToday
-                        ? '$_deliveredStores/${_stores.length} toko selesai hari ini'
-                        : '$_deliveredStores/${_stores.length} toko selesai • ${_formatDate(_selectedDate)}',
-                    icon: Icons.storefront_rounded,
-                    trailing: _ProgressPill(
-                      current: _deliveredStores,
-                      total: _stores.length,
+                    title: 'Daftar Toko',
+                    subtitle:
+                        '$_deliveredStores dari ${_stores.length} toko selesai',
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _ProgressPill(
+                          current: _deliveredStores,
+                          total: _stores.length,
+                        ),
+                        const SizedBox(width: 8),
+                        SearchToggleButton(
+                          active: _searching,
+                          onTap: _toggleSearch,
+                        ),
+                      ],
                     ),
                   ),
+                  if (_searching)
+                    StoreSearchField(
+                      controller: _searchCtrl,
+                      onChanged: (v) => setState(() => _query = v),
+                      onClear: () => setState(() {
+                        _query = '';
+                        _searchCtrl.clear();
+                      }),
+                    ),
                   const SizedBox(height: AppSizes.md),
                   if (_stores.isEmpty)
                     const _EmptyState(
@@ -379,34 +455,31 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                       message:
                           'Tidak ada toko yang dijadwalkan pada tanggal ini.',
                     )
+                  else if (_visibleStores.isEmpty)
+                    _EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'Toko tidak ditemukan',
+                      message: 'Tidak ada toko dengan nama "${_query.trim()}".',
+                    )
                   else
-                    ..._sortedStores.map((store) {
+                    ..._visibleStores.map((store) {
                       final order = _findTodayOrderForStore(store.id);
-                      final isDone = order != null &&
-                          (order.status == 'COMPLETED' ||
-                              order.hasDeliveryProof);
                       return Padding(
                         padding: const EdgeInsets.fromLTRB(
                             AppSizes.lg, 0, AppSizes.lg, AppSizes.md),
-                        child: _StoreTileWrapper(
-                          isDone: isDone,
-                          child: StoreSummaryCard(
-                            store: store,
-                            todayOrder: order,
-                            totalNota: 0,
-                            totalPiutang: 0,
-                            isWarning: false,
-                            onTap: () async {
-                              await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => StoreDetailScreen(
-                                      store: store, mode: 'DELIVERY'),
-                                ),
-                              );
-                              _load();
-                            },
-                          ),
+                        child: StoreSummaryCard(
+                          store: store,
+                          todayOrder: order,
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => StoreDetailScreen(
+                                    store: store, mode: 'DELIVERY'),
+                              ),
+                            );
+                            _load();
+                          },
                         ),
                       );
                     }),
@@ -433,33 +506,12 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
   Widget _sectionHeader({
     required String title,
     required String subtitle,
-    required IconData icon,
     Widget? trailing,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSizes.lg),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFCA28), Color(0xFFFFA000)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFFFA000).withValues(alpha: 0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Icon(icon, size: 18, color: Colors.white),
-          ),
-          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,17 +519,16 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 17,
                     fontWeight: FontWeight.w900,
                     color: Color(0xFF111827),
-                    letterSpacing: 0.4,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: Color(0xFF6B7280),
                   ),
                 ),
@@ -487,62 +538,6 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
           if (trailing != null) trailing,
         ],
       ),
-    );
-  }
-}
-
-class _StoreTileWrapper extends StatelessWidget {
-  final bool isDone;
-  final Widget child;
-
-  const _StoreTileWrapper({required this.isDone, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        child,
-        Positioned(
-          top: 8,
-          right: 8,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: isDone ? const Color(0xFF16A34A) : const Color(0xFFF59E0B),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: (isDone
-                          ? const Color(0xFF16A34A)
-                          : const Color(0xFFF59E0B))
-                      .withValues(alpha: 0.3),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isDone ? Icons.check_circle : Icons.local_shipping_rounded,
-                  size: 12,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  isDone ? 'Selesai' : 'Pending',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

@@ -108,8 +108,7 @@ void main() {
     });
   });
 
-  testWidgets('PaymentMethodCard menampilkan cash & transfer',
-      (tester) async {
+  testWidgets('PaymentMethodCard menampilkan cash & transfer', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
         body: PaymentMethodCard(

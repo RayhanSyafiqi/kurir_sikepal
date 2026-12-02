@@ -34,18 +34,17 @@ class FaceCaptureScreen extends StatefulWidget {
 class _FaceCaptureScreenState extends State<FaceCaptureScreen>
     with WidgetsBindingObserver {
   // Lebar wajah minimal (relatif terhadap lebar gambar) agar dianggap cukup dekat
-  static const double _minFaceWidthRatio = 0.30;
+  static const double _minFaceWidthRatio = 0.25;
   // Toleransi sudut kepala (derajat) agar dianggap menghadap kamera
   static const double _maxHeadAngle = 20;
   // Jumlah frame berturut-turut dengan wajah valid sebelum tombol aktif
   static const int _stableFramesRequired = 3;
-
-  static const _orientations = {
-    DeviceOrientation.portraitUp: 0,
-    DeviceOrientation.landscapeLeft: 90,
-    DeviceOrientation.portraitDown: 180,
-    DeviceOrientation.landscapeRight: 270,
-  };
+  // Ganti kandidat rotasi setelah sekian frame berturut-turut tanpa wajah
+  static const int _emptyFramesPerRotation = 4;
+  // Error deteksi berturut-turut sebelum deteksi live dianggap gagal
+  static const int _maxDetectionErrors = 5;
+  // Bila belum ada frame yang diproses setelah waktu ini → deteksi live gagal
+  static const Duration _watchdogDelay = Duration(seconds: 5);
 
   CameraController? _controller;
   CameraDescription? _camera;
@@ -69,7 +68,22 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
   int _stableFrames = 0;
   _FaceStatus _status = _FaceStatus.searching;
 
-  bool get _canCapture => _status == _FaceStatus.ready && !_capturing;
+  // Rotasi frame berbeda-beda antar HP (orientasi sensor kamera depan).
+  // Dicoba bergiliran sampai wajah ditemukan, lalu dikunci.
+  List<InputImageRotation> _rotationCandidates = const [];
+  int _rotationIdx = 0;
+  InputImageRotation? _lockedRotation;
+  int _emptyFrames = 0;
+
+  // Bila deteksi live tidak berjalan di HP ini, tombol foto tetap aktif dan
+  // wajah dicek pada foto hasil jepretan (verifikasi foto tetap wajib).
+  bool _liveFailed = false;
+  int _framesDone = 0;
+  int _detectionErrors = 0;
+  Timer? _watchdog;
+
+  bool get _canCapture =>
+      !_capturing && (_status == _FaceStatus.ready || _liveFailed);
 
   @override
   void initState() {
@@ -81,6 +95,7 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _watchdog?.cancel();
     _disposeCamera();
     _streamDetector.close();
     _photoDetector.close();
@@ -106,10 +121,14 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
           .where((c) => c.lensDirection == CameraLensDirection.front)
           .toList();
       if (front.isEmpty) {
-        setState(() => _error = 'Kamera depan tidak ditemukan di perangkat ini.');
+        setState(
+            () => _error = 'Kamera depan tidak ditemukan di perangkat ini.');
         return;
       }
       _camera = front.first;
+      _rotationCandidates = _buildRotationCandidates(_camera!);
+      _rotationIdx = 0;
+      _lockedRotation = null;
 
       final controller = CameraController(
         _camera!,
@@ -124,6 +143,7 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
       await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
       if (!mounted) return;
       await controller.startImageStream(_onFrame);
+      _startWatchdog();
       setState(() {
         _error = null;
         _status = _FaceStatus.searching;
@@ -140,7 +160,36 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
     }
   }
 
+  /// Urutan rotasi yang dicoba: hasil hitungan standar dulu, lalu sisanya.
+  List<InputImageRotation> _buildRotationCandidates(CameraDescription cam) {
+    final degrees = <int>[
+      Platform.isIOS ? cam.sensorOrientation : cam.sensorOrientation % 360,
+      270,
+      90,
+      0,
+      180,
+    ];
+    final result = <InputImageRotation>[];
+    for (final d in degrees) {
+      final r = InputImageRotationValue.fromRawValue(d);
+      if (r != null && !result.contains(r)) result.add(r);
+    }
+    return result;
+  }
+
+  void _startWatchdog() {
+    _watchdog?.cancel();
+    _framesDone = 0;
+    _detectionErrors = 0;
+    _watchdog = Timer(_watchdogDelay, () {
+      if (!mounted || _framesDone > 0 || _liveFailed) return;
+      debugPrint('[FaceCapture] tidak ada frame yang berhasil diproses');
+      setState(() => _liveFailed = true);
+    });
+  }
+
   Future<void> _disposeCamera() async {
+    _watchdog?.cancel();
     final c = _controller;
     _controller = null;
     if (c == null) return;
@@ -159,8 +208,28 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
       if (input == null) return;
       final faces = await _streamDetector.processImage(input);
       if (!mounted || _capturing) return;
+      _framesDone++;
+      _detectionErrors = 0;
 
       final rotation = input.metadata!.rotation;
+      if (_framesDone == 1) {
+        debugPrint('[FaceCapture] frame ${image.width}x${image.height} '
+            'format=${image.format.raw} planes=${image.planes.length} '
+            'rotation=$rotation');
+      }
+      if (faces.isNotEmpty) {
+        if (_lockedRotation == null) {
+          debugPrint('[FaceCapture] rotasi dikunci: $rotation');
+        }
+        _lockedRotation = rotation;
+        _emptyFrames = 0;
+      } else if (_lockedRotation == null) {
+        _emptyFrames++;
+        if (_emptyFrames % _emptyFramesPerRotation == 0 &&
+            _rotationCandidates.isNotEmpty) {
+          _rotationIdx = (_rotationIdx + 1) % _rotationCandidates.length;
+        }
+      }
       final uprightWidth = (rotation == InputImageRotation.rotation90deg ||
               rotation == InputImageRotation.rotation270deg)
           ? image.height.toDouble()
@@ -168,13 +237,17 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
 
       final status = _evaluate(faces, uprightWidth);
       _stableFrames = status == _FaceStatus.ready ? _stableFrames + 1 : 0;
-      final shown = status == _FaceStatus.ready &&
-              _stableFrames < _stableFramesRequired
-          ? _FaceStatus.searching
-          : status;
+      final shown =
+          status == _FaceStatus.ready && _stableFrames < _stableFramesRequired
+              ? _FaceStatus.searching
+              : status;
       if (shown != _status) setState(() => _status = shown);
     } catch (e) {
-      debugPrint('Face detection error: $e');
+      debugPrint('[FaceCapture] error deteksi: $e');
+      _detectionErrors++;
+      if (_detectionErrors >= _maxDetectionErrors && !_liveFailed && mounted) {
+        setState(() => _liveFailed = true);
+      }
     } finally {
       _processing = false;
     }
@@ -200,16 +273,10 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
     final controller = _controller;
     if (camera == null || controller == null) return null;
 
-    InputImageRotation? rotation;
-    if (Platform.isIOS) {
-      rotation = InputImageRotationValue.fromRawValue(camera.sensorOrientation);
-    } else {
-      final deviceRotation =
-          _orientations[controller.value.deviceOrientation] ?? 0;
-      // kamera depan: kompensasi dijumlahkan
-      rotation = InputImageRotationValue.fromRawValue(
-          (camera.sensorOrientation + deviceRotation) % 360);
-    }
+    final InputImageRotation? rotation = _lockedRotation ??
+        (_rotationCandidates.isEmpty
+            ? null
+            : _rotationCandidates[_rotationIdx % _rotationCandidates.length]);
     if (rotation == null) return null;
 
     final format = InputImageFormatValue.fromRawValue(image.format.raw);
@@ -245,8 +312,8 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
       final photo = await controller.takePicture();
 
       // Verifikasi ulang pada foto asli (mode akurat)
-      final faces =
-          await _photoDetector.processImage(InputImage.fromFilePath(photo.path));
+      final faces = await _photoDetector
+          .processImage(InputImage.fromFilePath(photo.path));
       if (!mounted) return;
 
       if (faces.length == 1) {
@@ -286,6 +353,14 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
 
   // ============ UI ============
   ({String text, Color color, IconData icon}) get _statusInfo {
+    if (_liveFailed && _status != _FaceStatus.ready) {
+      return (
+        text: 'Posisikan wajah di dalam oval, lalu ambil foto. '
+            'Wajah akan dicek setelah foto diambil.',
+        color: Colors.white,
+        icon: Icons.face_rounded,
+      );
+    }
     switch (_status) {
       case _FaceStatus.searching:
         return (
@@ -498,9 +573,8 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
                       child: Container(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: _canCapture
-                              ? AppColors.accent
-                              : Colors.white24,
+                          color:
+                              _canCapture ? AppColors.accent : Colors.white24,
                         ),
                         child: _capturing
                             ? const Padding(
@@ -512,9 +586,8 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
                               )
                             : Icon(
                                 Icons.camera_alt_rounded,
-                                color: _canCapture
-                                    ? Colors.white
-                                    : Colors.white54,
+                                color:
+                                    _canCapture ? Colors.white : Colors.white54,
                                 size: 30,
                               ),
                       ),

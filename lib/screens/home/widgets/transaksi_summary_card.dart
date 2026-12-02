@@ -1,35 +1,49 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_sizes.dart';
-import '../../../core/utils/formatters.dart'; // ✅ TAMBAHKAN INI
+import '../../../core/utils/formatters.dart';
 import '../../../models/user_model.dart';
 
 class TransaksiSummaryCard extends StatelessWidget {
   final User? user;
-  final int totalNotaTagihan;
-  final int totalNotaTagihanKemarin;
+
+  /// Nota yang sudah ditagih (lunas).
+  final int collectedNota;
+
+  /// Nota yang sudah dikirim tapi belum ditagih.
+  final int uncollectedNota;
+
+  /// Jumlah toko yang melewati tenggat pembayaran.
   final int warningStores;
-  final int totalSisaProducts;
-  final double weeklyPerformance;
-  final double totalAmount;
-  final double totalPiutang;
+
+  /// Total retur semua toko pada tanggal ini.
+  final int returQty;
+
+  /// Total uang yang sudah ditagih.
+  final double collectedAmount;
+
+  /// Total piutang (sudah dikirim, belum ditagih).
+  final double piutangAmount;
 
   const TransaksiSummaryCard({
     super.key,
     required this.user,
-    required this.totalNotaTagihan,
-    required this.totalNotaTagihanKemarin,
+    required this.collectedNota,
+    required this.uncollectedNota,
     required this.warningStores,
-    required this.totalSisaProducts,
-    required this.weeklyPerformance,
-    required this.totalAmount,
-    required this.totalPiutang,
+    required this.returQty,
+    required this.collectedAmount,
+    required this.piutangAmount,
   });
+
+  static const _muted = Color(0xFF9CA3AF);
+  static const _green = Color(0xFF16A34A);
+  static const _red = Color(0xFFDC2626);
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(AppSizes.lg, 0, AppSizes.lg, 0),
-      padding: const EdgeInsets.all(AppSizes.md + 2),
+      margin: const EdgeInsets.symmetric(horizontal: AppSizes.lg),
+      padding: const EdgeInsets.all(AppSizes.md),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFFFFCA28), Color(0xFFFFB300), Color(0xFFFFA000)],
@@ -47,219 +61,256 @@ class TransaksiSummaryCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                  child: _kpiCardCount('TAGIHAN', totalNotaTagihan, 'Nota',
-                      const Color(0xFF7B1FA2))),
-              const SizedBox(width: AppSizes.sm),
-              Expanded(
-                  child: _kpiCardCount('TGK KEMARIN', totalNotaTagihanKemarin,
-                      'Nota', const Color(0xFFC2185B))),
-              const SizedBox(width: AppSizes.sm),
-              Expanded(
-                  child: _kpiCardCount('WARNING', warningStores, 'Toko',
-                      const Color(0xFFD32F2F))),
-            ],
-          ),
-          const SizedBox(height: AppSizes.md),
-          Row(
-            children: [
-              Expanded(
-                  child: _kpiCardCount('SISA PRODUK', totalSisaProducts, 'Pcs',
-                      const Color(0xFFF57C00))),
-              const SizedBox(width: AppSizes.md),
-              Expanded(child: _kpiPerformance('MINGGUAN', weeklyPerformance)),
-            ],
-          ),
-          const SizedBox(height: AppSizes.md),
-          Container(
-            padding: const EdgeInsets.all(AppSizes.md),
-            decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF7A4F00).withValues(alpha: 0.08),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ]),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          _tagihanCard(),
+          const SizedBox(height: AppSizes.sm + 2),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Row(
-                  children: [
-                    Icon(Icons.account_balance_wallet_rounded,
-                        size: 16, color: Color(0xFFB78600)),
-                    SizedBox(width: 6),
-                    Text('METODE BAYAR',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1F2937),
-                            letterSpacing: 0.4)),
-                  ],
+                Expanded(
+                  child: _countCard(
+                    title: 'WARNING',
+                    value: warningStores,
+                    suffix: 'toko',
+                    caption: 'lewat tenggat',
+                    color: warningStores > 0 ? _red : _muted,
+                  ),
                 ),
-                const SizedBox(height: AppSizes.md),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // ✅ Dibungkus Expanded agar tidak overflow
-                    Expanded(
-                        child: _paymentItem('TOTAL UANG', totalAmount,
-                            const Color(0xFF1F2937))),
-                    Expanded(
-                        child: _paymentItem(
-                            'PIUTANG', totalPiutang, Colors.red.shade700)),
-                  ],
-                )
+                const SizedBox(width: AppSizes.sm + 2),
+                Expanded(
+                  child: _countCard(
+                    title: 'SISA PRODUK',
+                    value: returQty,
+                    suffix: 'pcs',
+                    caption: 'retur semua toko',
+                    color: const Color(0xFFF57C00),
+                  ),
+                ),
               ],
             ),
           ),
+          const SizedBox(height: AppSizes.sm + 2),
+          _pendapatanCard(),
         ],
       ),
     );
   }
 
-  Widget _kpiCardCount(String title, int count, String suffix, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(AppSizes.sm + 2),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF7A4F00).withValues(alpha: 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ]),
+  // ============ TAGIHAN ============
+  Widget _tagihanCard() {
+    final total = collectedNota + uncollectedNota;
+    final pct = total == 0 ? 0.0 : collectedNota / total;
+    return _whiteBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration:
-                    BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF9CA3AF),
-                      letterSpacing: 0.3),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
+          _label('TAGIHAN'),
           const SizedBox(height: 8),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                  text: '$count',
-                  style: TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w900, color: color),
-                ),
-                TextSpan(
-                  text: ' $suffix',
-                  style: TextStyle(
-                      fontSize: 11,
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$collectedNota',
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: _green,
+                    ),
+                  ),
+                  const TextSpan(
+                    text: ' / ',
+                    style: TextStyle(
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: color.withValues(alpha: 0.75)),
-                ),
-              ]),
-              maxLines: 1,
+                      color: _muted,
+                    ),
+                  ),
+                  TextSpan(
+                    text: '$uncollectedNota',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: uncollectedNota > 0 ? _red : _muted,
+                    ),
+                  ),
+                  const TextSpan(
+                    text: ' nota',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _muted,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
+          const SizedBox(height: 2),
+          _caption('tertagih / belum tertagih'),
+          const SizedBox(height: 8),
+          _bar(pct, _green),
         ],
       ),
     );
   }
 
-  Widget _kpiPerformance(String title, double percentage) {
-    return Container(
-      padding: const EdgeInsets.all(AppSizes.sm + 2),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF7A4F00).withValues(alpha: 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ]),
+  Widget _countCard({
+    required String title,
+    required int value,
+    required String suffix,
+    required String caption,
+    required Color color,
+  }) {
+    return _whiteBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.trending_up_rounded,
-                  size: 12, color: Color(0xFF673AB7)),
-              const SizedBox(width: 4),
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF9CA3AF),
-                      letterSpacing: 0.3)),
-            ],
-          ),
+          _label(title),
           const SizedBox(height: 8),
-          Text('${percentage.toStringAsFixed(1)}%',
-              style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF673AB7))),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: (percentage / 100).clamp(0.0, 1.0),
-              minHeight: 5,
-              color: const Color(0xFF673AB7),
-              backgroundColor: const Color(0xFF673AB7).withValues(alpha: 0.1),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$value',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: color,
+                    ),
+                  ),
+                  TextSpan(
+                    text: ' $suffix',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _muted,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
+          const SizedBox(height: 2),
+          _caption(caption),
         ],
       ),
     );
   }
 
-  Widget _paymentItem(String label, double value, Color color) {
+  // ============ PENDAPATAN ============
+  Widget _pendapatanCard() {
+    final total = collectedAmount + piutangAmount;
+    final pct = total == 0 ? 0.0 : collectedAmount / total;
+    return _whiteBox(
+      padding: const EdgeInsets.all(AppSizes.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _label('PENDAPATAN'),
+          const SizedBox(height: AppSizes.md),
+          Row(
+            children: [
+              Expanded(
+                child: _money('SUDAH TERTAGIH', collectedAmount, _green),
+              ),
+              Container(width: 1, height: 34, color: const Color(0xFFE5E7EB)),
+              const SizedBox(width: AppSizes.md),
+              Expanded(
+                child: _money(
+                  'PIUTANG',
+                  piutangAmount,
+                  piutangAmount > 0 ? _red : _muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSizes.md),
+          _bar(pct, _green),
+        ],
+      ),
+    );
+  }
+
+  Widget _money(String label, double value, Color color) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF9CA3AF))),
+        _caption(label),
         const SizedBox(height: 4),
-        // ✅ Dibungkus FittedBox agar angka yang panjang mengecil otomatis
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
-            Formatters.currency(value), // ✅ Ini sekarang sudah dikenali
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w800, color: color),
+            Formatters.currency(value),
             maxLines: 1,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
           ),
         ),
       ],
+    );
+  }
+
+  // ============ HELPER ============
+  Widget _label(String text) => Text(
+        text,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          color: _muted,
+          letterSpacing: 0.6,
+        ),
+      );
+
+  Widget _caption(String text) => Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: _muted,
+        ),
+      );
+
+  Widget _bar(double value, Color color) => ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: LinearProgressIndicator(
+          value: value,
+          minHeight: 6,
+          color: color,
+          backgroundColor: color.withValues(alpha: 0.12),
+        ),
+      );
+
+  Widget _whiteBox({
+    required Widget child,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(AppSizes.md),
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF7A4F00).withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
 }

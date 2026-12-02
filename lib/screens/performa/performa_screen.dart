@@ -280,7 +280,7 @@ class _PerformaScreenState extends State<PerformaScreen> {
             icon: Icons.payments_rounded,
             label: 'Tertagih',
             detail:
-                '${Formatters.currency(p.collected)} dari ${Formatters.currency(p.sales)}',
+                '${Formatters.currency(p.collected)} dari ${Formatters.currency(p.billed)}',
             rate: p.collectionRate,
             color: AppColors.info,
           ),
@@ -455,16 +455,19 @@ class _PerformaScreenState extends State<PerformaScreen> {
   // ============ KEUANGAN ============
   Widget _moneyCard(Performa p) {
     final notDeposited = (p.collected - p.deposited).clamp(0, double.infinity);
-    final unpaid = (p.sales - p.collected).clamp(0, double.infinity);
+    final unpaid = (p.billed - p.collected).clamp(0, double.infinity);
     return _whiteCard(
       child: Column(
         children: [
-          _moneyRow('Total penjualan', p.sales, AppColors.textPrimary,
+          _moneyRow('Penjualan dari pengiriman', p.sales, AppColors.textPrimary,
               bold: true),
           if (p.extraSales > 0)
             _moneyRow('  termasuk extra order', p.extraSales,
                 AppColors.textSecondary),
           const Divider(height: AppSizes.lg),
+          _moneyRow(
+              'Tagihan yang harus ditagih', p.billed, AppColors.textPrimary,
+              bold: true),
           _moneyRow('Belum ditagih', unpaid.toDouble(), AppColors.danger),
           _moneyRow('Tertagih, belum disetor', notDeposited.toDouble(),
               AppColors.warning),

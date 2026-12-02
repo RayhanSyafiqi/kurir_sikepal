@@ -42,12 +42,17 @@ class OrderService {
     DateTime? endDate,
     int page = 1,
     int limit = 50,
+
+    /// true → order dari jalur yang di-assign ke kurir HARI INI
+    /// (termasuk order yang dikirim kurir lain). Dipakai di Transaksi.
+    bool assignedRoutes = false,
   }) async {
     final res = await ApiClient.get(
       ApiConfig.orders,
       query: {
         'page': '$page',
         'limit': '$limit',
+        if (assignedRoutes) 'scope': 'assigned',
         if (storeId != null) 'storeId': storeId,
         if (status != null) 'status': status,
         if (paymentStatus != null) 'paymentStatus': paymentStatus,

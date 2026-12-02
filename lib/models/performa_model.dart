@@ -9,6 +9,9 @@ class Performa {
   final int retur;
   final int sisa;
   final double sales;
+
+  /// Tagihan yang wajib ditagih kurir ini (sebagai penagih).
+  final double billed;
   final double collected;
   final double deposited;
   final int withProof;
@@ -29,6 +32,7 @@ class Performa {
     required this.retur,
     required this.sisa,
     required this.sales,
+    required this.billed,
     required this.collected,
     required this.deposited,
     required this.withProof,
@@ -54,6 +58,8 @@ class Performa {
       retur: i('retur'),
       sisa: i('sisa'),
       sales: d('sales'),
+      // Server lama belum mengirim `billed` → pakai penjualan
+      billed: j.containsKey('billed') ? d('billed') : d('sales'),
       collected: d('collected'),
       deposited: d('deposited'),
       withProof: i('withProof'),

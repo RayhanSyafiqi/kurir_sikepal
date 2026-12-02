@@ -41,7 +41,7 @@ class _ReturTabState extends State<ReturTab> {
       final end = DateTime(_selectedDate.year, _selectedDate.month,
           _selectedDate.day, 23, 59, 59);
 
-      final all = await ReturService.getList();
+      final all = await ReturService.getList(assignedRoutes: true);
       // ✅ Filter inklusif
       final filtered = all.where((x) {
         return x.store?.id == widget.storeId &&
