@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
@@ -9,12 +11,21 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import '../../core/constants/app_colors.dart';
 
 /// Status wajah pada frame kamera saat ini.
-enum _FaceStatus { searching, none, multiple, tooFar, notFacing, ready }
+enum _FaceStatus {
+  searching,
+  none,
+  outside,
+  multiple,
+  tooFar,
+  notFacing,
+  ready
+}
 
 /// Layar kamera absensi:
-/// - selalu memakai kamera DEPAN (tidak bisa diganti ke kamera belakang)
-/// - tombol foto hanya aktif bila tepat 1 wajah terdeteksi, cukup dekat,
-///   dan menghadap kamera
+/// - selalu memakai kamera DEPAN
+/// - notifikasi HIJAU "Wajah terdeteksi" bila tepat 1 wajah berada di dalam
+///   oval, cukup dekat & menghadap kamera; selain itu notifikasi MERAH
+/// - tombol foto hanya aktif saat wajah terdeteksi
 /// - foto hasil jepretan diverifikasi ulang; bila tidak ada wajah, ditolak
 class FaceCaptureScreen extends StatefulWidget {
   const FaceCaptureScreen({super.key});
@@ -24,6 +35,16 @@ class FaceCaptureScreen extends StatefulWidget {
   static Future<XFile?> open(BuildContext context) {
     return Navigator.of(context).push<XFile>(
       MaterialPageRoute(builder: (_) => const FaceCaptureScreen()),
+    );
+  }
+
+  /// Posisi oval panduan wajah pada layar berukuran [size].
+  static Rect ovalRect(Size size) {
+    final w = size.width * 0.72;
+    return Rect.fromCenter(
+      center: Offset(size.width / 2, size.height * 0.42),
+      width: w,
+      height: w * 1.3,
     );
   }
 
@@ -37,7 +58,7 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
   static const double _minFaceWidthRatio = 0.25;
   // Toleransi sudut kepala (derajat) agar dianggap menghadap kamera
   static const double _maxHeadAngle = 20;
-  // Jumlah frame berturut-turut dengan wajah valid sebelum tombol aktif
+  // Jumlah frame berturut-turut dengan wajah valid sebelum dianggap terdeteksi
   static const int _stableFramesRequired = 3;
   // Ganti kandidat rotasi setelah sekian frame berturut-turut tanpa wajah
   static const int _emptyFramesPerRotation = 4;
@@ -45,6 +66,9 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
   static const int _maxDetectionErrors = 5;
   // Bila belum ada frame yang diproses setelah waktu ini → deteksi live gagal
   static const Duration _watchdogDelay = Duration(seconds: 5);
+
+  static const _green = Color(0xFF16A34A);
+  static const _red = Color(0xFFDC2626);
 
   CameraController? _controller;
   CameraDescription? _camera;
@@ -67,6 +91,9 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
   bool _capturing = false;
   int _stableFrames = 0;
   _FaceStatus _status = _FaceStatus.searching;
+
+  /// Ukuran layar kamera (untuk memetakan posisi wajah ke oval).
+  Size? _viewSize;
 
   // Rotasi frame berbeda-beda antar HP (orientasi sensor kamera depan).
   // Dicoba bergiliran sampai wajah ditemukan, lalu dikunci.
@@ -162,13 +189,7 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
 
   /// Urutan rotasi yang dicoba: hasil hitungan standar dulu, lalu sisanya.
   List<InputImageRotation> _buildRotationCandidates(CameraDescription cam) {
-    final degrees = <int>[
-      Platform.isIOS ? cam.sensorOrientation : cam.sensorOrientation % 360,
-      270,
-      90,
-      0,
-      180,
-    ];
+    final degrees = <int>[cam.sensorOrientation % 360, 270, 90, 0, 180];
     final result = <InputImageRotation>[];
     for (final d in degrees) {
       final r = InputImageRotationValue.fromRawValue(d);
@@ -212,11 +233,6 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
       _detectionErrors = 0;
 
       final rotation = input.metadata!.rotation;
-      if (_framesDone == 1) {
-        debugPrint('[FaceCapture] frame ${image.width}x${image.height} '
-            'format=${image.format.raw} planes=${image.planes.length} '
-            'rotation=$rotation');
-      }
       if (faces.isNotEmpty) {
         if (_lockedRotation == null) {
           debugPrint('[FaceCapture] rotasi dikunci: $rotation');
@@ -230,16 +246,19 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
           _rotationIdx = (_rotationIdx + 1) % _rotationCandidates.length;
         }
       }
-      final uprightWidth = (rotation == InputImageRotation.rotation90deg ||
-              rotation == InputImageRotation.rotation270deg)
-          ? image.height.toDouble()
-          : image.width.toDouble();
 
-      final status = _evaluate(faces, uprightWidth);
+      // Ukuran gambar dalam posisi tegak (sesuai koordinat hasil ML Kit)
+      final sideways = rotation == InputImageRotation.rotation90deg ||
+          rotation == InputImageRotation.rotation270deg;
+      final upright = sideways
+          ? Size(image.height.toDouble(), image.width.toDouble())
+          : Size(image.width.toDouble(), image.height.toDouble());
+
+      final status = _evaluate(faces, upright);
       _stableFrames = status == _FaceStatus.ready ? _stableFrames + 1 : 0;
       final shown =
           status == _FaceStatus.ready && _stableFrames < _stableFramesRequired
-              ? _FaceStatus.searching
+              ? _status // tunggu stabil, jangan berkedip
               : status;
       if (shown != _status) setState(() => _status = shown);
     } catch (e) {
@@ -253,11 +272,12 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
     }
   }
 
-  _FaceStatus _evaluate(List<Face> faces, double imageWidth) {
+  _FaceStatus _evaluate(List<Face> faces, Size upright) {
     if (faces.isEmpty) return _FaceStatus.none;
     if (faces.length > 1) return _FaceStatus.multiple;
     final face = faces.first;
-    if (face.boundingBox.width / imageWidth < _minFaceWidthRatio) {
+    if (!_isInsideOval(face.boundingBox, upright)) return _FaceStatus.outside;
+    if (face.boundingBox.width / upright.width < _minFaceWidthRatio) {
       return _FaceStatus.tooFar;
     }
     final y = face.headEulerAngleY ?? 0;
@@ -268,10 +288,28 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
     return _FaceStatus.ready;
   }
 
+  /// Apakah titik tengah wajah berada di dalam oval pada layar.
+  /// Preview ditampilkan "cover" (memenuhi layar, sisi berlebih terpotong).
+  bool _isInsideOval(Rect box, Size upright) {
+    final view = _viewSize;
+    if (view == null || upright.isEmpty) return true;
+    final scale = (view.width / upright.width) > (view.height / upright.height)
+        ? view.width / upright.width
+        : view.height / upright.height;
+    final dx = (view.width - upright.width * scale) / 2;
+    final dy = (view.height - upright.height * scale) / 2;
+    // Preview kamera depan dicerminkan
+    final x = view.width - (box.center.dx * scale + dx);
+    final y = box.center.dy * scale + dy;
+
+    final oval = FaceCaptureScreen.ovalRect(view);
+    final nx = (x - oval.center.dx) / (oval.width / 2);
+    final ny = (y - oval.center.dy) / (oval.height / 2);
+    return nx * nx + ny * ny <= 1;
+  }
+
   InputImage? _toInputImage(CameraImage image) {
-    final camera = _camera;
-    final controller = _controller;
-    if (camera == null || controller == null) return null;
+    if (_camera == null || _controller == null) return null;
 
     final InputImageRotation? rotation = _lockedRotation ??
         (_rotationCandidates.isEmpty
@@ -303,33 +341,90 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
   Future<void> _capture() async {
     final controller = _controller;
     if (controller == null || !_canCapture) return;
+    final liveConfirmed = _status == _FaceStatus.ready;
     setState(() => _capturing = true);
 
+    XFile photo;
     try {
       if (controller.value.isStreamingImages) {
         await controller.stopImageStream();
       }
-      final photo = await controller.takePicture();
-
-      // Verifikasi ulang pada foto asli (mode akurat)
-      final faces = await _photoDetector
-          .processImage(InputImage.fromFilePath(photo.path));
-      if (!mounted) return;
-
-      if (faces.length == 1) {
-        Navigator.pop(context, photo);
-        return;
-      }
-
-      _snack(faces.isEmpty
-          ? 'Wajah tidak terdeteksi pada foto. Silakan ulangi.'
-          : 'Terdeteksi lebih dari 1 wajah. Pastikan hanya Anda di foto.');
-      await _resumeStream();
+      photo = await controller.takePicture();
     } catch (e) {
+      debugPrint('[FaceCapture] gagal takePicture: $e');
       if (!mounted) return;
-      _snack('Gagal mengambil foto: $e');
+      _snack('Gagal mengambil foto. Silakan coba lagi.');
       await _resumeStream();
+      return;
     }
+
+    // Verifikasi ulang wajah pada foto asli
+    int faceCount;
+    try {
+      faceCount = await _countFacesInPhoto(photo.path);
+    } catch (e) {
+      debugPrint('[FaceCapture] gagal verifikasi foto: $e');
+      // Wajah sudah terdeteksi live saat difoto → foto tetap diterima
+      faceCount = liveConfirmed ? 1 : -1;
+    }
+    if (!mounted) return;
+
+    if (faceCount == 1) {
+      Navigator.pop(context, photo);
+      return;
+    }
+    _snack(faceCount == 0
+        ? 'Wajah tidak terdeteksi pada foto. Silakan ulangi.'
+        : faceCount > 1
+            ? 'Terdeteksi lebih dari 1 wajah. Pastikan hanya Anda di foto.'
+            : 'Gagal memeriksa wajah pada foto. Silakan ulangi.');
+    await _resumeStream();
+  }
+
+  /// Hitung wajah pada file foto. Foto didekode di Dart lalu dikirim ke
+  /// ML Kit sebagai NV21 (format yang sama dengan frame live), karena
+  /// `InputImage.fromFilePath` gagal (NullPointerException) di build release.
+  Future<int> _countFacesInPhoto(String path) async {
+    final bytes = await File(path).readAsBytes();
+    final codec = await ui.instantiateImageCodec(bytes, targetWidth: 480);
+    final frame = await codec.getNextFrame();
+    final img = frame.image;
+    final srcW = img.width;
+    final rgba = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final w = img.width & ~1;
+    final h = img.height & ~1;
+    img.dispose();
+    codec.dispose();
+    if (rgba == null || w == 0 || h == 0) throw Exception('Foto kosong');
+
+    final nv21 = await compute(
+      rgbaToNv21,
+      (rgba.buffer.asUint8List(), srcW, w, h),
+    );
+
+    // Orientasi file foto bisa berbeda antar HP → coba beberapa rotasi
+    var best = 0;
+    for (final rotation in const [
+      InputImageRotation.rotation0deg,
+      InputImageRotation.rotation270deg,
+      InputImageRotation.rotation90deg,
+      InputImageRotation.rotation180deg,
+    ]) {
+      final faces = await _photoDetector.processImage(InputImage.fromBytes(
+        bytes: nv21,
+        metadata: InputImageMetadata(
+          size: Size(w.toDouble(), h.toDouble()),
+          rotation: rotation,
+          format: InputImageFormat.nv21,
+          bytesPerRow: w,
+        ),
+      ));
+      if (faces.isNotEmpty) {
+        best = faces.length;
+        break;
+      }
+    }
+    return best;
   }
 
   Future<void> _resumeStream() async {
@@ -352,54 +447,51 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
   }
 
   // ============ UI ============
-  ({String text, Color color, IconData icon}) get _statusInfo {
-    if (_liveFailed && _status != _FaceStatus.ready) {
+  /// Notifikasi status: hijau = wajah terdeteksi, merah = tidak terdeteksi.
+  ({String title, String? hint, Color color, IconData icon}) get _notif {
+    if (_status == _FaceStatus.ready) {
       return (
-        text: 'Posisikan wajah di dalam oval, lalu ambil foto. '
-            'Wajah akan dicek setelah foto diambil.',
-        color: Colors.white,
+        title: 'Wajah terdeteksi',
+        hint: 'Silakan ambil foto',
+        color: _green,
+        icon: Icons.check_circle_rounded,
+      );
+    }
+    if (_liveFailed) {
+      return (
+        title: 'Posisikan wajah di dalam oval',
+        hint: 'Wajah akan dicek setelah foto diambil',
+        color: const Color(0xCC111827),
         icon: Icons.face_rounded,
       );
     }
-    switch (_status) {
-      case _FaceStatus.searching:
-        return (
-          text: 'Mendeteksi wajah...',
-          color: Colors.white,
-          icon: Icons.center_focus_weak_rounded,
-        );
-      case _FaceStatus.none:
-        return (
-          text: 'Wajah tidak terdeteksi',
-          color: const Color(0xFFFF8A80),
-          icon: Icons.face_retouching_off_rounded,
-        );
-      case _FaceStatus.multiple:
-        return (
-          text: 'Hanya boleh 1 wajah',
-          color: const Color(0xFFFF8A80),
-          icon: Icons.groups_rounded,
-        );
-      case _FaceStatus.tooFar:
-        return (
-          text: 'Dekatkan wajah ke kamera',
-          color: AppColors.brandYellow,
-          icon: Icons.zoom_in_rounded,
-        );
-      case _FaceStatus.notFacing:
-        return (
-          text: 'Hadapkan wajah lurus ke kamera',
-          color: AppColors.brandYellow,
-          icon: Icons.face_rounded,
-        );
-      case _FaceStatus.ready:
-        return (
-          text: 'Wajah terdeteksi, silakan ambil foto',
-          color: const Color(0xFF69F0AE),
-          icon: Icons.verified_rounded,
-        );
+    if (_status == _FaceStatus.searching) {
+      return (
+        title: 'Mendeteksi wajah...',
+        hint: null,
+        color: const Color(0xCC111827),
+        icon: Icons.center_focus_weak_rounded,
+      );
     }
+    final hint = switch (_status) {
+      _FaceStatus.multiple => 'Hanya boleh 1 wajah',
+      _FaceStatus.tooFar => 'Dekatkan wajah ke kamera',
+      _FaceStatus.notFacing => 'Hadapkan wajah lurus ke kamera',
+      _ => 'Posisikan wajah di dalam oval',
+    };
+    return (
+      title: 'Wajah tidak terdeteksi',
+      hint: hint,
+      color: _red,
+      icon: Icons.error_rounded,
+    );
   }
+
+  Color get _ovalColor => switch (_status) {
+        _FaceStatus.ready => _green,
+        _FaceStatus.searching => Colors.white,
+        _ => _liveFailed ? Colors.white : _red,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -438,169 +530,186 @@ class _FaceCaptureScreenState extends State<FaceCaptureScreen>
   Widget _buildCamera() {
     final controller = _controller;
     final ready = controller != null && controller.value.isInitialized;
-    final info = _statusInfo;
+    final notif = _notif;
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (ready)
-          ClipRect(
-            child: FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                // previewSize dalam orientasi sensor (landscape)
-                width: controller.value.previewSize!.height,
-                height: controller.value.previewSize!.width,
-                child: CameraPreview(controller),
+    return LayoutBuilder(builder: (context, constraints) {
+      _viewSize = constraints.biggest;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (ready)
+            ClipRect(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  // previewSize dalam orientasi sensor (landscape)
+                  width: controller.value.previewSize!.height,
+                  height: controller.value.previewSize!.width,
+                  child: CameraPreview(controller),
+                ),
+              ),
+            )
+          else
+            const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
+
+          // Bingkai oval wajah
+          if (ready)
+            IgnorePointer(
+              child: CustomPaint(
+                painter: _OvalOverlayPainter(color: _ovalColor),
               ),
             ),
-          )
-        else
-          const Center(
-            child: CircularProgressIndicator(color: Colors.white),
-          ),
 
-        // Bingkai oval wajah
-        if (ready)
-          IgnorePointer(
-            child: CustomPaint(
-              painter: _OvalOverlayPainter(color: info.color),
-            ),
-          ),
-
-        // Top bar
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Row(
-              children: [
-                Material(
-                  color: Colors.black38,
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Foto Absensi',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.black38,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.camera_front_rounded,
-                          size: 14, color: Colors.white),
-                      SizedBox(width: 4),
-                      Text('Kamera depan',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // Status + tombol
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: SafeArea(
+          // Tombol tutup + notifikasi status
+          SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: info.color, width: 1.4),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(info.icon, color: info.color, size: 18),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            info.text,
-                            style: TextStyle(
-                              color: info.color,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
+                  Material(
+                    color: Colors.black38,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      icon:
+                          const Icon(Icons.close_rounded, color: Colors.white),
+                      onPressed: () => Navigator.pop(context),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  GestureDetector(
-                    onTap: _canCapture ? _capture : null,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 78,
-                      height: 78,
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _canCapture ? Colors.white : Colors.white38,
-                          width: 4,
-                        ),
-                      ),
-                      child: Container(
+                  const SizedBox(height: 12),
+                  if (ready)
+                    Center(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 12),
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color:
-                              _canCapture ? AppColors.accent : Colors.white24,
+                          color: notif.color,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: notif.color.withValues(alpha: 0.4),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
                         ),
-                        child: _capturing
-                            ? const Padding(
-                                padding: EdgeInsets.all(20),
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 3,
-                                ),
-                              )
-                            : Icon(
-                                Icons.camera_alt_rounded,
-                                color:
-                                    _canCapture ? Colors.white : Colors.white54,
-                                size: 30,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(notif.icon, color: Colors.white, size: 22),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    notif.title,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  if (notif.hint != null)
+                                    Text(
+                                      notif.hint!,
+                                      style: TextStyle(
+                                        color:
+                                            Colors.white.withValues(alpha: 0.9),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                ],
                               ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
           ),
-        ),
-      ],
-    );
+
+          // Tombol foto
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 28),
+                child: GestureDetector(
+                  onTap: _canCapture ? _capture : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 78,
+                    height: 78,
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: _canCapture ? Colors.white : Colors.white38,
+                        width: 4,
+                      ),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _canCapture ? AppColors.accent : Colors.white24,
+                      ),
+                      child: _capturing
+                          ? const Padding(
+                              padding: EdgeInsets.all(20),
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 3,
+                              ),
+                            )
+                          : Icon(
+                              Icons.camera_alt_rounded,
+                              color:
+                                  _canCapture ? Colors.white : Colors.white54,
+                              size: 30,
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    });
   }
+}
+
+/// RGBA → NV21 (Y penuh, lalu V/U berselang-seling setengah resolusi).
+/// [srcW] = lebar baris sumber; [w]×[h] = ukuran keluaran (genap).
+@visibleForTesting
+Uint8List rgbaToNv21((Uint8List, int, int, int) args) {
+  final (rgba, srcW, w, h) = args;
+  final out = Uint8List(w * h + (w * h) ~/ 2);
+  var yi = 0;
+  var uvi = w * h;
+  for (var y = 0; y < h; y++) {
+    final row = y * srcW * 4;
+    for (var x = 0; x < w; x++) {
+      final p = row + x * 4;
+      final r = rgba[p], g = rgba[p + 1], b = rgba[p + 2];
+      out[yi++] = ((66 * r + 129 * g + 25 * b + 128) >> 8) + 16;
+      if (y.isEven && x.isEven) {
+        final v = ((112 * r - 94 * g - 18 * b + 128) >> 8) + 128;
+        final u = ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128;
+        out[uvi++] = v.clamp(0, 255);
+        out[uvi++] = u.clamp(0, 255);
+      }
+    }
+  }
+  return out;
 }
 
 /// Menggelapkan area di luar oval dan menggambar garis oval berwarna status.
@@ -610,14 +719,7 @@ class _OvalOverlayPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ovalWidth = size.width * 0.72;
-    final ovalHeight = ovalWidth * 1.3;
-    final oval = Rect.fromCenter(
-      center: Offset(size.width / 2, size.height * 0.42),
-      width: ovalWidth,
-      height: ovalHeight,
-    );
-
+    final oval = FaceCaptureScreen.ovalRect(size);
     final background = Path()..addRect(Offset.zero & size);
     final hole = Path()..addOval(oval);
     canvas.drawPath(
@@ -628,7 +730,7 @@ class _OvalOverlayPainter extends CustomPainter {
       oval,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
+        ..strokeWidth = 4
         ..color = color,
     );
   }
