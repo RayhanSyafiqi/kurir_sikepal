@@ -26,12 +26,14 @@ class PengirimanSummaryCard extends StatelessWidget {
 
   int _getProductPriority(String name) {
     final lowerName = name.toLowerCase();
-    if (lowerName.contains('tuna pedas') || lowerName.contains('tuna pedes'))
+    if (lowerName.contains('tuna pedas') || lowerName.contains('tuna pedes')) {
       return 1;
+    }
     if (lowerName.contains('tuna mayo')) return 2;
     if (lowerName.contains('ayam mayo')) return 3;
-    if (lowerName.contains('ayam pedas') || lowerName.contains('ayam pedes'))
+    if (lowerName.contains('ayam pedas') || lowerName.contains('ayam pedes')) {
       return 4;
+    }
     return 99;
   }
 
@@ -94,7 +96,7 @@ class PengirimanSummaryCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppSizes.radiusLg),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -260,7 +262,7 @@ class PengirimanSummaryCard extends StatelessWidget {
                 value: pct,
                 minHeight: 6,
                 color: color,
-                backgroundColor: color.withOpacity(0.1)),
+                backgroundColor: color.withValues(alpha: 0.1)),
           ),
         ],
       ),
@@ -302,7 +304,7 @@ class PengirimanSummaryCard extends StatelessWidget {
                 value: (percentage / 100).clamp(0.0, 1.0),
                 minHeight: 6,
                 color: const Color(0xFF00BCD4),
-                backgroundColor: const Color(0xFF00BCD4).withOpacity(0.1)),
+                backgroundColor: const Color(0xFF00BCD4).withValues(alpha: 0.1)),
           ),
         ],
       ),
@@ -319,7 +321,7 @@ class PengirimanSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -342,7 +344,7 @@ class PengirimanSummaryCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w700,
-              color: color.withOpacity(0.8),
+              color: color.withValues(alpha: 0.8),
               letterSpacing: 0.3,
             ),
           ),

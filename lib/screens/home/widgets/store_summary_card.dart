@@ -339,13 +339,16 @@ class StoreSummaryCard extends StatelessWidget {
     }
 
     final status = todayOrder!.status;
-    if (status == 'COMPLETED')
+    if (status == 'COMPLETED') {
       return _badgePill(
           'SUDAH KIRIM', const Color(0xFF2E7D32), Icons.check_circle);
-    if (status == 'CANCELLED')
+    }
+    if (status == 'CANCELLED') {
       return _badgePill('DIBATALKAN', const Color(0xFF616161), Icons.cancel);
-    if (status == 'DRAFT')
+    }
+    if (status == 'DRAFT') {
       return _badgePill('DRAFT', const Color(0xFF1976D2), Icons.edit_note);
+    }
 
     return _badgePill(
         'PERLU DIKIRIM', const Color(0xFFF57C00), Icons.local_shipping_rounded);
@@ -355,9 +358,9 @@ class StoreSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -425,7 +428,7 @@ class StoreSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -445,9 +448,9 @@ class StoreSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -457,7 +460,7 @@ class StoreSummaryCard extends StatelessWidget {
             height: 22,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
+              color: color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
@@ -499,8 +502,9 @@ class StoreSummaryCard extends StatelessWidget {
     if (n.contains('tuna') && n.contains('may')) return const Color(0xFF1976D2);
     if (n.contains('ayam') && n.contains('may')) return const Color(0xFFF57C00);
     if (n.contains('ayam') && n.contains('ped')) return const Color(0xFFD32F2F);
-    if (n.contains('menu') || n.contains('bulan'))
+    if (n.contains('menu') || n.contains('bulan')) {
       return const Color(0xFF388E3C);
+    }
     return const Color(0xFF616161);
   }
 }

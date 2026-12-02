@@ -7,6 +7,8 @@ import '../../widgets/yellow_header.dart';
 import '../../routes/app_routes.dart';
 import '../transactions/transactions_screen.dart';
 import '../profile/profile_screen.dart';
+import '../setoran/setoran_screen.dart';
+import '../performa/performa_screen.dart';
 import '../../core/constants/app_colors.dart';
 
 class MenuScreen extends StatefulWidget {
@@ -230,6 +232,24 @@ class _MenuScreenState extends State<MenuScreen> {
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const TransactionsScreen()),
+        ),
+      ),
+      _MenuItem(
+        icon: Icons.savings_rounded,
+        label: 'Setoran',
+        color: const Color(0xFF2E7D32),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SetoranScreen()),
+        ),
+      ),
+      _MenuItem(
+        icon: Icons.insights_rounded,
+        label: 'Performa',
+        color: const Color(0xFFFF7043),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const PerformaScreen()),
         ),
       ),
       // ✅ Menu Retur sudah dihapus dari sini karena dipindah ke dalam tab Transaksi

@@ -355,7 +355,7 @@ class HomeSummaryCard extends StatelessWidget {
       child: InkWell(
         onTap: () async {
           final success = await AttendanceSheet.show(context);
-          if (success == true) {
+          if (success == true && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Absensi berhasil terkirim!')),
             );
@@ -370,7 +370,7 @@ class HomeSummaryCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.how_to_reg_rounded,
@@ -431,7 +431,7 @@ class HomeSummaryCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
+                      color: color.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Icon(icon, color: color, size: 14),
@@ -482,7 +482,7 @@ class HomeSummaryCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: percentage,
                   minHeight: 4,
-                  backgroundColor: color.withOpacity(0.1),
+                  backgroundColor: color.withValues(alpha: 0.1),
                   valueColor: AlwaysStoppedAnimation(color),
                 ),
               ),
@@ -517,7 +517,7 @@ class HomeSummaryCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
+                      color: color.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Icon(icon, color: color, size: 14),
@@ -566,7 +566,7 @@ class HomeSummaryCard extends StatelessWidget {
               Container(
                 height: 4,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
+                  color: color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: FractionallySizedBox(
@@ -613,7 +613,7 @@ class HomeSummaryCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
+                      color: color.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(icon, color: color, size: 16),
@@ -660,7 +660,7 @@ class HomeSummaryCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: safePct / 100,
                   minHeight: 6,
-                  backgroundColor: color.withOpacity(0.1),
+                  backgroundColor: color.withValues(alpha: 0.1),
                   valueColor: AlwaysStoppedAnimation(color),
                 ),
               ),
@@ -682,9 +682,9 @@ class HomeSummaryCard extends StatelessWidget {
             margin: const EdgeInsets.only(right: AppSizes.sm),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: c.withOpacity(0.08),
+              color: c.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.withOpacity(0.25)),
+              border: Border.all(color: c.withValues(alpha: 0.25)),
             ),
             child: Column(
               children: [

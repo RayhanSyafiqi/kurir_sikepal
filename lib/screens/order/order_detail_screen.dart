@@ -199,8 +199,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
       final updatedItems = _order!.items.map((item) {
         return {
-          "id": item.id,
-          "quantity": tempItemsQty[item.id] ?? item.quantity
+          'id': item.id,
+          'quantity': tempItemsQty[item.id] ?? item.quantity
         };
       }).toList();
 
@@ -317,7 +317,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: _statusColor(o.status).withOpacity(0.12),
+                    color: _statusColor(o.status).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(_statusIcon(o.status),
@@ -531,7 +531,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                    color: color.withOpacity(0.12),
+                    color: color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8)),
                 child: Icon(icon, size: 16, color: color),
               ),
@@ -590,7 +590,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           height: 44,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-              color: color.withOpacity(0.1), shape: BoxShape.circle),
+              color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
           child: Text(
             '$value',
             style: TextStyle(
@@ -651,7 +651,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, -2))
           ],
@@ -677,7 +677,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, -2))
           ],
@@ -704,7 +704,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, -2))
           ],
@@ -742,7 +742,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
         style: OutlinedButton.styleFrom(
           foregroundColor: color,
-          side: BorderSide(color: color.withOpacity(0.4)),
+          side: BorderSide(color: color.withValues(alpha: 0.4)),
           minimumSize: const Size.fromHeight(40),
           padding: const EdgeInsets.symmetric(vertical: 12),
           shape: RoundedRectangleBorder(

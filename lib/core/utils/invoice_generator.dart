@@ -25,7 +25,7 @@ class InvoiceGenerator {
               pw.Center(
                 child: pw.Text(
                   'SIKEPAL APP',
-                  style: pw.TextStyle(
+                  style: const pw.TextStyle(
                       fontSize: 16, fontWeight: pw.FontWeight.bold),
                 ),
               ),
@@ -57,7 +57,7 @@ class InvoiceGenerator {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Text(item.productName ?? '-',
-                          style: pw.TextStyle(
+                          style: const pw.TextStyle(
                               fontSize: 10, fontWeight: pw.FontWeight.bold)),
                       pw.Row(
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -83,10 +83,10 @@ class InvoiceGenerator {
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text('TOTAL',
-                      style: pw.TextStyle(
+                      style: const pw.TextStyle(
                           fontSize: 12, fontWeight: pw.FontWeight.bold)),
                   pw.Text(Formatters.currency(grandTotal),
-                      style: pw.TextStyle(
+                      style: const pw.TextStyle(
                           fontSize: 12, fontWeight: pw.FontWeight.bold)),
                 ],
               ),
@@ -95,7 +95,7 @@ class InvoiceGenerator {
               pw.Center(
                 child: pw.Text(
                   'Terima Kasih',
-                  style: pw.TextStyle(
+                  style: const pw.TextStyle(
                       fontSize: 10, fontStyle: pw.FontStyle.italic),
                 ),
               ),

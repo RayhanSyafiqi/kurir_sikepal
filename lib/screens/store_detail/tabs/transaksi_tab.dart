@@ -244,8 +244,9 @@ class _TransaksiTabState extends State<TransaksiTab> {
                                     _toggleSelect(order.id);
                                     _load();
                                   } catch (e) {
-                                    if (ctx.mounted)
+                                    if (ctx.mounted) {
                                       setModalState(() => isProcessing = false);
+                                    }
                                     _snack('Gagal: $e');
                                   }
                                 },
@@ -369,8 +370,8 @@ class _TransaksiTabState extends State<TransaksiTab> {
       final stamped = await ImageStamp.addTimestamp(
         raw,
         label: method == 'CASH'
-            ? 'BUKTI CASH (${_selectedCount} ORDER)'
-            : 'BUKTI TRANSFER (${_selectedCount} ORDER)',
+            ? 'BUKTI CASH ($_selectedCount ORDER)'
+            : 'BUKTI TRANSFER ($_selectedCount ORDER)',
       );
 
       if (stamped.length > 2 * 1024 * 1024) {
@@ -404,6 +405,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
       await _load();
 
       final paidOrders = _all.where((o) => orderIds.contains(o.id)).toList();
+      if (!mounted) return;
 
       showDialog(
         context: context,
@@ -498,7 +500,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
     required VoidCallback onTap,
   }) {
     return Material(
-      color: color.withOpacity(0.08),
+      color: color.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(AppSizes.radiusLg),
       child: InkWell(
         onTap: onTap,
@@ -507,7 +509,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
           padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-            border: Border.all(color: color.withOpacity(0.3)),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Column(
             children: [
@@ -1007,7 +1009,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 12,
               offset: const Offset(0, -3),
             ),

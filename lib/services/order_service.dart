@@ -153,7 +153,7 @@ class OrderService {
       body: {
         'orderIds': orderIds,
         'paymentMethod': paymentMethod,
-        if (paymentProof != null) 'paymentProof': paymentProof,
+        'paymentProof': paymentProof,
       },
     );
     return _asMap(res['data'], context: 'bulk payment');

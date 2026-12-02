@@ -5,8 +5,8 @@ import '../../services/auth_service.dart';
 import '../../widgets/app_bottom_nav.dart';
 import '../pengiriman/pengiriman_screen.dart';
 import '../transaksi/transaksi_screen.dart';
-// import '../setoran/setoran_screen.dart';
-// import '../performa/performa_screen.dart';
+import '../setoran/setoran_screen.dart';
+import '../performa/performa_screen.dart';
 import '../menu/menu_screen.dart';
 import '../attendance/attendance_screen.dart'; // ✅ Hanya butuh ini sekarang
 import '../../core/constants/app_colors.dart';
@@ -260,19 +260,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                           child: _menuCard(
                               'SETORAN',
-                              'Segera hadir',
+                              'Uang ke admin',
                               Icons.account_balance_wallet_rounded,
                               const Color(0xFFF57C00), () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Segera Hadir')));
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const SetoranScreen()));
                       })),
                     ],
                   ),
                   const SizedBox(height: AppSizes.md),
                   _menuCardFull('PERFORMA', Icons.bar_chart_rounded,
                       const Color(0xFFD32F2F), () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Segera Hadir')));
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const PerformaScreen()));
                   }),
                 ],
               ),

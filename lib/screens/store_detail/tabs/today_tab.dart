@@ -149,7 +149,7 @@ class _TodayTabState extends State<TodayTab> {
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: color.withOpacity(0.8),
+            color: color.withValues(alpha: 0.8),
             letterSpacing: 0.5,
           ),
         ),

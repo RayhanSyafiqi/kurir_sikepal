@@ -38,7 +38,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         setState(() => _todayAttendance = null);
       }
     } catch (e) {
-      debugPrint("Belum absen atau gagal cek status: $e");
+      debugPrint('Belum absen atau gagal cek status: $e');
       setState(() => _todayAttendance = null);
     } finally {
       if (mounted) setState(() => _loading = false);

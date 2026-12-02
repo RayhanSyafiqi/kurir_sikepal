@@ -230,7 +230,7 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
       ),
     );
 
-    if (choice == null) return;
+    if (choice == null || !mounted) return;
 
     if (choice == 'REGULAR') {
       final result = await CreateOrderSheet.show(context);
@@ -258,7 +258,7 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
     required VoidCallback onTap,
   }) {
     return Material(
-      color: color.withOpacity(0.08),
+      color: color.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(AppSizes.radiusLg),
       child: InkWell(
         onTap: onTap,
@@ -267,7 +267,7 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
           padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-            border: Border.all(color: color.withOpacity(0.3)),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Column(
             children: [
@@ -276,14 +276,14 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                 height: 60,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [color.withOpacity(0.85), color],
+                    colors: [color.withValues(alpha: 0.85), color],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
-                      color: color.withOpacity(0.35),
+                      color: color.withValues(alpha: 0.35),
                       blurRadius: 14,
                       offset: const Offset(0, 6),
                     ),
@@ -363,8 +363,8 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                   _sectionHeader(
                     title: 'DAFTAR TOKO',
                     subtitle: isToday
-                        ? '${_deliveredStores}/${_stores.length} toko selesai hari ini'
-                        : '${_deliveredStores}/${_stores.length} toko selesai • ${_formatDate(_selectedDate)}',
+                        ? '$_deliveredStores/${_stores.length} toko selesai hari ini'
+                        : '$_deliveredStores/${_stores.length} toko selesai • ${_formatDate(_selectedDate)}',
                     icon: Icons.storefront_rounded,
                     trailing: _ProgressPill(
                       current: _deliveredStores,
@@ -451,7 +451,7 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFFFFA000).withOpacity(0.3),
+                  color: const Color(0xFFFFA000).withValues(alpha: 0.3),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -515,7 +515,7 @@ class _StoreTileWrapper extends StatelessWidget {
                   color: (isDone
                           ? const Color(0xFF16A34A)
                           : const Color(0xFFF59E0B))
-                      .withOpacity(0.3),
+                      .withValues(alpha: 0.3),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -563,7 +563,7 @@ class _ProgressPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(30),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1F2937).withOpacity(0.06),
+            color: const Color(0xFF1F2937).withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -622,8 +622,8 @@ class _EmptyState extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    const Color(0xFFFFC107).withOpacity(0.18),
-                    const Color(0xFFFF7043).withOpacity(0.10),
+                    const Color(0xFFFFC107).withValues(alpha: 0.18),
+                    const Color(0xFFFF7043).withValues(alpha: 0.10),
                   ],
                 ),
                 shape: BoxShape.circle,

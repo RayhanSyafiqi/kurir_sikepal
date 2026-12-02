@@ -45,7 +45,7 @@ class _AttendanceSheetState extends State<AttendanceSheet> {
       }
     } catch (e) {
       // Abaikan error (biasanya 404 jika belum absen atau belum ada API)
-      debugPrint("Belum absen atau gagal cek status: $e");
+      debugPrint('Belum absen atau gagal cek status: $e');
     } finally {
       if (mounted) setState(() => _isFetchingStatus = false);
     }
