@@ -19,133 +19,152 @@ const _sisaColor = Color(0xFFF57C00);
 /// Sisa > 0 → wajib foto bukti (kamera / galeri). Setelah disimpan nota
 /// terkunci. Mengembalikan `true` bila laporan tersimpan.
 Future<bool> showSisaReportSheet(BuildContext context, Order order) async {
-  final maxSisa =
-      (order.shippedQuantity - order.returQuantity).clamp(0, 1 << 30);
-  final ctrl = TextEditingController(text: '0');
-  var saving = false;
-
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setSheet) {
-        final sisa = int.tryParse(ctrl.text) ?? 0;
-        final valid = sisa >= 0 && sisa <= maxSisa;
-        final sold = (maxSisa - sisa).clamp(0, maxSisa);
-
-        Future<void> save() async {
-          if (!valid) return;
-          FocusScope.of(ctx).unfocus();
-          String? proof;
-          if (sisa > 0) {
-            final picked = await ImagePickerHelper.pickImage(
-              ctx,
-              title: 'Foto Bukti Sisa',
-            );
-            if (picked == null) return; // batal → tetap di sheet
-            final stamped = await ImageStamp.addTimestamp(
-              await picked.readAsBytes(),
-              label: 'BUKTI SISA ($sisa PCS)',
-            );
-            if (!ctx.mounted) return;
-            if (stamped.length > 2 * 1024 * 1024) {
-              _snack(ctx, 'Gambar terlalu besar, coba lagi');
-              return;
-            }
-            proof = base64Encode(stamped);
-          }
-
-          setSheet(() => saving = true);
-          try {
-            await OrderService.reportSisa(
-              order.id,
-              sisaQuantity: sisa,
-              sisaProof: proof,
-            );
-            if (ctx.mounted) Navigator.pop(ctx, true);
-          } catch (e) {
-            if (!ctx.mounted) return;
-            setSheet(() => saving = false);
-            _snack(ctx, e.toString().replaceFirst('Exception: ', ''));
-          }
-        }
-
-        return _SheetFrame(
-          bottomInset: MediaQuery.of(ctx).viewInsets.bottom,
-          children: [
-            const Text(
-              'Laporan Sisa',
-              style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w900, color: _ink),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Nota ${Formatters.date(order.date)} • Terkirim ${order.shippedQuantity} pcs',
-              style: const TextStyle(fontSize: 12, color: _muted),
-            ),
-            const SizedBox(height: AppSizes.lg),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              enabled: !saving,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setSheet(() {}),
-              decoration: InputDecoration(
-                labelText: 'Sisa (tidak terjual)',
-                suffixText: 'pcs',
-                helperText: 'Maks $maxSisa pcs',
-                errorText: valid ? null : 'Melebihi jumlah terkirim',
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: AppSizes.md),
-            _InfoBox(rows: [
-              ('Terjual', '$sold pcs'),
-              ('Tagihan', Formatters.currency(sold * order.price)),
-            ]),
-            const SizedBox(height: AppSizes.md),
-            Text(
-              sisa > 0
-                  ? 'Setelah menekan Simpan, ambil foto atau pilih dari galeri '
-                      'sebagai bukti sisa. Nota tidak bisa diubah lagi setelah disimpan.'
-                  : 'Tidak ada sisa, tidak perlu foto bukti. '
-                      'Nota tidak bisa diubah lagi setelah disimpan.',
-              style: const TextStyle(fontSize: 11, color: _muted, height: 1.4),
-            ),
-            const SizedBox(height: AppSizes.lg),
-            SizedBox(
-              height: 50,
-              child: FilledButton(
-                onPressed: saving || !valid ? null : save,
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2E7D32),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-                  ),
-                ),
-                child: saving
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2.5),
-                      )
-                    : const Text(
-                        'Simpan',
-                        style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w800),
-                      ),
-              ),
-            ),
-          ],
-        );
-      },
-    ),
+    builder: (_) => _SisaReportSheet(order: order),
   );
-  ctrl.dispose();
   return saved == true;
+}
+
+/// Isi sheet lapor sisa. Controller dimiliki State ini supaya baru
+/// di-dispose setelah sheet benar-benar hilang.
+class _SisaReportSheet extends StatefulWidget {
+  final Order order;
+  const _SisaReportSheet({required this.order});
+
+  @override
+  State<_SisaReportSheet> createState() => _SisaReportSheetState();
+}
+
+class _SisaReportSheetState extends State<_SisaReportSheet> {
+  final _ctrl = TextEditingController(text: '0');
+  bool _saving = false;
+
+  Order get _order => widget.order;
+  int get _maxSisa =>
+      (_order.shippedQuantity - _order.returQuantity).clamp(0, 1 << 30);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(int sisa) async {
+    FocusScope.of(context).unfocus();
+    String? proof;
+    if (sisa > 0) {
+      final picked = await ImagePickerHelper.pickImage(
+        context,
+        title: 'Foto Bukti Sisa',
+      );
+      if (picked == null) return; // batal → tetap di sheet
+      final stamped = await ImageStamp.addTimestamp(
+        await picked.readAsBytes(),
+        label: 'BUKTI SISA ($sisa PCS)',
+      );
+      if (!mounted) return;
+      if (stamped.length > 2 * 1024 * 1024) {
+        _snack(context, 'Gambar terlalu besar, coba lagi');
+        return;
+      }
+      proof = base64Encode(stamped);
+    }
+
+    setState(() => _saving = true);
+    try {
+      await OrderService.reportSisa(
+        _order.id,
+        sisaQuantity: sisa,
+        sisaProof: proof,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _snack(context, e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxSisa = _maxSisa;
+    final sisa = int.tryParse(_ctrl.text) ?? 0;
+    final valid = sisa >= 0 && sisa <= maxSisa;
+    final sold = (maxSisa - sisa).clamp(0, maxSisa);
+
+    return _SheetFrame(
+      bottomInset: MediaQuery.of(context).viewInsets.bottom,
+      children: [
+        const Text(
+          'Laporan Sisa',
+          style:
+              TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _ink),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Nota ${Formatters.date(_order.date)} • Terkirim ${_order.shippedQuantity} pcs',
+          style: const TextStyle(fontSize: 12, color: _muted),
+        ),
+        const SizedBox(height: AppSizes.lg),
+        TextField(
+          controller: _ctrl,
+          autofocus: true,
+          enabled: !_saving,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: 'Sisa (tidak terjual)',
+            suffixText: 'pcs',
+            helperText: 'Maks $maxSisa pcs',
+            errorText: valid ? null : 'Melebihi jumlah terkirim',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: AppSizes.md),
+        _InfoBox(rows: [
+          ('Terjual', '$sold pcs'),
+          ('Tagihan', Formatters.currency(sold * _order.price)),
+        ]),
+        const SizedBox(height: AppSizes.md),
+        Text(
+          sisa > 0
+              ? 'Setelah menekan Simpan, ambil foto atau pilih dari galeri '
+                  'sebagai bukti sisa. Nota tidak bisa diubah lagi setelah disimpan.'
+              : 'Tidak ada sisa, tidak perlu foto bukti. '
+                  'Nota tidak bisa diubah lagi setelah disimpan.',
+          style: const TextStyle(fontSize: 11, color: _muted, height: 1.4),
+        ),
+        const SizedBox(height: AppSizes.lg),
+        SizedBox(
+          height: 50,
+          child: FilledButton(
+            onPressed: _saving || !valid ? null : () => _save(sisa),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF2E7D32),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+              ),
+            ),
+            child: _saving
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2.5),
+                  )
+                : const Text(
+                    'Simpan',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Preview laporan sisa yang sudah disimpan (tidak bisa diedit).

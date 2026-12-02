@@ -62,171 +62,188 @@ class RupiahInputFormatter extends TextInputFormatter {
 
 /// Sheet tambah pengeluaran hari ini. Mengembalikan `true` bila tersimpan.
 Future<bool> showAddExpenseSheet(BuildContext context) async {
-  final amountCtrl = TextEditingController();
-  final descCtrl = TextEditingController();
-  String? category;
-  Uint8List? photo;
-  var saving = false;
-
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setSheet) {
-        final amount = RupiahInputFormatter.parse(amountCtrl.text);
-        final desc = descCtrl.text.trim();
-        final canSave =
-            !saving && amount > 0 && desc.isNotEmpty && photo != null;
-
-        Future<void> pickPhoto() async {
-          final picked = await ImagePickerHelper.pickImage(
-            ctx,
-            title: 'Foto Bukti Pengeluaran',
-          );
-          if (picked == null) return;
-          final stamped = await ImageStamp.addTimestamp(
-            await picked.readAsBytes(),
-            label: 'PENGELUARAN',
-          );
-          if (!ctx.mounted) return;
-          if (stamped.length > 2 * 1024 * 1024) {
-            _snack(ctx, 'Gambar terlalu besar, coba lagi');
-            return;
-          }
-          setSheet(() => photo = stamped);
-        }
-
-        Future<void> save() async {
-          FocusScope.of(ctx).unfocus();
-          setSheet(() => saving = true);
-          try {
-            await ReportService.addExpense(
-              amount: amount,
-              description: desc,
-              proof: base64Encode(photo!),
-            );
-            if (ctx.mounted) Navigator.pop(ctx, true);
-          } catch (e) {
-            if (!ctx.mounted) return;
-            setSheet(() => saving = false);
-            _snack(ctx, e.toString().replaceFirst('Exception: ', ''));
-          }
-        }
-
-        return _SheetFrame(
-          bottomInset: MediaQuery.of(ctx).viewInsets.bottom,
-          children: [
-            const Text(
-              'Tambah Pengeluaran',
-              style: TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w900, color: _ink),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Mengurangi uang yang harus disetor hari ini',
-              style: TextStyle(fontSize: 12, color: _muted),
-            ),
-            const SizedBox(height: AppSizes.lg),
-
-            // Kategori cepat
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (label, icon) in _categories)
-                  ChoiceChip(
-                    selected: category == label,
-                    showCheckmark: false,
-                    avatar: Icon(icon,
-                        size: 16,
-                        color: category == label ? Colors.white : _muted),
-                    label: Text(label),
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: category == label ? Colors.white : _ink,
-                    ),
-                    selectedColor: AppColors.accent,
-                    backgroundColor: const Color(0xFFF3F4F6),
-                    side: BorderSide.none,
-                    onSelected: saving
-                        ? null
-                        : (_) => setSheet(() {
-                              category = label;
-                              descCtrl.text = label == 'Lainnya' ? '' : label;
-                            }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSizes.lg),
-
-            TextField(
-              controller: amountCtrl,
-              enabled: !saving,
-              keyboardType: TextInputType.number,
-              inputFormatters: [RupiahInputFormatter()],
-              onChanged: (_) => setSheet(() {}),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-              decoration: const InputDecoration(
-                labelText: 'Nominal',
-                prefixText: 'Rp ',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: AppSizes.md),
-            TextField(
-              controller: descCtrl,
-              enabled: !saving,
-              maxLength: 200,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => setSheet(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Keterangan',
-                hintText: 'Contoh: Parkir di Pasar Baru',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: AppSizes.sm),
-
-            // Foto bukti
-            _PhotoBox(photo: photo, onTap: saving ? null : pickPhoto),
-            const SizedBox(height: AppSizes.lg),
-
-            SizedBox(
-              height: 50,
-              child: FilledButton(
-                onPressed: canSave ? save : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-                  ),
-                ),
-                child: saving
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2.5),
-                      )
-                    : Text(
-                        photo == null
-                            ? 'Lengkapi foto bukti dulu'
-                            : 'Simpan Pengeluaran',
-                        style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w800),
-                      ),
-              ),
-            ),
-          ],
-        );
-      },
-    ),
+    builder: (_) => const _AddExpenseSheet(),
   );
-  amountCtrl.dispose();
-  descCtrl.dispose();
   return saved == true;
+}
+
+/// Isi sheet tambah pengeluaran. Controller dimiliki State ini supaya
+/// baru di-dispose setelah sheet benar-benar hilang (bukan saat animasi
+/// menutup masih berjalan → error `_dependents.isEmpty`).
+class _AddExpenseSheet extends StatefulWidget {
+  const _AddExpenseSheet();
+
+  @override
+  State<_AddExpenseSheet> createState() => _AddExpenseSheetState();
+}
+
+class _AddExpenseSheetState extends State<_AddExpenseSheet> {
+  final _amountCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  String? _category;
+  Uint8List? _photo;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final picked = await ImagePickerHelper.pickImage(
+      context,
+      title: 'Foto Bukti Pengeluaran',
+    );
+    if (picked == null) return;
+    final stamped = await ImageStamp.addTimestamp(
+      await picked.readAsBytes(),
+      label: 'PENGELUARAN',
+    );
+    if (!mounted) return;
+    if (stamped.length > 2 * 1024 * 1024) {
+      _snack(context, 'Gambar terlalu besar, coba lagi');
+      return;
+    }
+    setState(() => _photo = stamped);
+  }
+
+  Future<void> _save(int amount, String desc) async {
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    try {
+      await ReportService.addExpense(
+        amount: amount,
+        description: desc,
+        proof: base64Encode(_photo!),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _snack(context, e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = RupiahInputFormatter.parse(_amountCtrl.text);
+    final desc = _descCtrl.text.trim();
+    final canSave = !_saving && amount > 0 && desc.isNotEmpty && _photo != null;
+
+    return _SheetFrame(
+      bottomInset: MediaQuery.of(context).viewInsets.bottom,
+      children: [
+        const Text(
+          'Tambah Pengeluaran',
+          style:
+              TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _ink),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Mengurangi uang yang harus disetor hari ini',
+          style: TextStyle(fontSize: 12, color: _muted),
+        ),
+        const SizedBox(height: AppSizes.lg),
+
+        // Kategori cepat
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (label, icon) in _categories)
+              ChoiceChip(
+                selected: _category == label,
+                showCheckmark: false,
+                avatar: Icon(icon,
+                    size: 16,
+                    color: _category == label ? Colors.white : _muted),
+                label: Text(label),
+                labelStyle: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: _category == label ? Colors.white : _ink,
+                ),
+                selectedColor: AppColors.accent,
+                backgroundColor: const Color(0xFFF3F4F6),
+                side: BorderSide.none,
+                onSelected: _saving
+                    ? null
+                    : (_) => setState(() {
+                          _category = label;
+                          _descCtrl.text = label == 'Lainnya' ? '' : label;
+                        }),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSizes.lg),
+
+        TextField(
+          controller: _amountCtrl,
+          enabled: !_saving,
+          keyboardType: TextInputType.number,
+          inputFormatters: [RupiahInputFormatter()],
+          onChanged: (_) => setState(() {}),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+          decoration: const InputDecoration(
+            labelText: 'Nominal',
+            prefixText: 'Rp ',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: AppSizes.md),
+        TextField(
+          controller: _descCtrl,
+          enabled: !_saving,
+          maxLength: 200,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Keterangan',
+            hintText: 'Contoh: Parkir di Pasar Baru',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: AppSizes.sm),
+
+        // Foto bukti
+        _PhotoBox(photo: _photo, onTap: _saving ? null : _pickPhoto),
+        const SizedBox(height: AppSizes.lg),
+
+        SizedBox(
+          height: 50,
+          child: FilledButton(
+            onPressed: canSave ? () => _save(amount, desc) : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+              ),
+            ),
+            child: _saving
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2.5),
+                  )
+                : Text(
+                    _photo == null
+                        ? 'Lengkapi foto bukti dulu'
+                        : 'Simpan Pengeluaran',
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Detail pengeluaran + foto bukti. Mengembalikan `true` bila dihapus.

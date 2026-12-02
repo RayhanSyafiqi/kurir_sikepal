@@ -79,4 +79,23 @@ void main() {
     await tester.pump();
     expect(find.textContaining('tidak perlu foto'), findsOneWidget);
   });
+
+  testWidgets('Sheet lapor sisa bisa ditutup tanpa error', (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (c) {
+        ctx = c;
+        return const Scaffold();
+      }),
+    ));
+    final result = showSisaReportSheet(ctx, _order({'status': 'COMPLETED'}));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '3');
+    await tester.pump();
+
+    Navigator.pop(tester.element(find.text('Laporan Sisa')));
+    await tester.pumpAndSettle();
+    expect(await result, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 }
