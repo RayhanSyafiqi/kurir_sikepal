@@ -8,51 +8,45 @@ import 'package:kurir_sikepal_app/widgets/date_nav_bar.dart';
 import 'package:kurir_sikepal_app/widgets/month_nav_bar.dart';
 
 void main() {
-  group('SetoranData.fromJson', () {
-    test('membaca totals, pending & done dari API', () {
-      final d = SetoranData.fromJson({
-        'totals': {
-          'pendingAmount': 150000,
-          'pendingCash': 100000,
-          'pendingTransfer': 50000,
-          'pendingCount': 2,
-          'doneAmount': 0,
-          'doneCount': 0,
-        },
-        'pending': [
+  group('SetoranHarian.fromJson', () {
+    test('membaca total, pembayaran cash & pengeluaran', () {
+      final d = SetoranHarian.fromJson({
+        'date': '2026-12-04',
+        'isToday': true,
+        'pendingCash': 350000,
+        'pendingCashCount': 5,
+        'totals': {'cash': 210000, 'expense': 15000, 'net': 195000},
+        'cashPayments': [
           {
             'id': 'o1',
             'type': 'ORDER',
-            'date': '2026-12-01T00:00:00.000Z',
             'name': 'Toko A',
-            'route': 'Jalur 1',
-            'amount': 100000,
-            'paymentMethod': 'CASH',
-            'paidAt': '2026-12-01T09:00:00.000Z',
-            'paymentStatus': 'PAID',
-          },
-          {
-            'id': 'e1',
-            'type': 'EXTRA',
-            'date': '2026-12-01T00:00:00.000Z',
-            'name': 'Bu Sari',
-            'route': null,
-            'amount': 50000,
-            'paymentMethod': 'TRANSFER',
-            'paidAt': null,
-            'paymentStatus': 'PAID',
+            'route': 'BGR001',
+            'orderDate': '2026-12-03T00:00:00.000Z',
+            'amount': 210000,
+            'paidAt': '2026-12-04T02:15:00.000Z',
+            'deposited': false,
           },
         ],
-        'done': [],
+        'expenses': [
+          {
+            'id': 'e1',
+            'amount': 5000,
+            'description': 'Parkir',
+            'createdAt': '2026-12-04T03:00:00.000Z',
+          },
+          {'id': 'e2', 'amount': 10000, 'description': 'Bensin'},
+        ],
       });
 
-      expect(d.pendingAmount, 150000);
-      expect(d.pendingCount, 2);
-      expect(d.doneCash, 0); // field lama tanpa doneCash tetap aman
-      expect(d.pending.length, 2);
-      expect(d.pending.first.paymentMethod, 'CASH');
-      expect(d.pending.last.isExtra, isTrue);
-      expect(d.pending.last.paidAt, isNull);
+      expect(d.isToday, isTrue);
+      expect(d.pendingCash, 350000);
+      expect(d.netTotal, 195000);
+      expect(d.cashPayments.single.deposited, isFalse);
+      expect(d.cashPayments.single.orderDate!.day, 3); // tidak bergeser zona
+      expect(d.expenses.length, 2);
+      expect(d.expenses.last.createdAt, isNull);
+      expect(d.expenses.first.proof, isNull); // foto hanya di detail
     });
   });
 

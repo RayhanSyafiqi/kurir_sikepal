@@ -16,6 +16,8 @@ class ApiConfig {
   static const String extraOrders = '/api/mobile/extra-orders';
   static const String users = '/api/mobile/users/me';
   static const String setoran = '/api/mobile/setoran';
+  static const String setoranHarian = '/api/mobile/setoran/harian';
+  static const String expenses = '/api/mobile/expenses';
   static const String performa = '/api/mobile/performa';
 
   static String storeDetail(String id) => '$stores/$id';
@@ -24,6 +26,7 @@ class ApiConfig {
   static String orderDelivery(String id) => '$orders/$id/delivery';
   static String orderPayment(String id) => '$orders/$id/payment';
   static String orderSisa(String id) => '$orders/$id/sisa';
+  static String expenseDetail(String id) => '$expenses/$id';
   static String extraOrderDetail(String id) => '$extraOrders/$id';
   static String extraOrderPayment(String id) => '$extraOrders/$id/payment';
   static String extraOrderDelivery(String id) => '$extraOrders/$id/delivery';

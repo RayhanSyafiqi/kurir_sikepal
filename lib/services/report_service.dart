@@ -15,20 +15,38 @@ class ReportService {
     throw Exception('Format data tidak valid ($context)');
   }
 
-  /// Setoran milik kurir. `pending` selalu semua yang belum disetor,
-  /// `done` dibatasi rentang tanggal order.
-  static Future<SetoranData> getSetoran({
-    required DateTime startDate,
-    required DateTime endDate,
-  }) async {
+  /// Setoran kurir untuk satu tanggal bayar (cash, pengeluaran, total).
+  static Future<SetoranHarian> getSetoranHarian(DateTime date) async {
     final res = await ApiClient.get(
-      ApiConfig.setoran,
-      query: {
-        'startDate': _dateStr(startDate),
-        'endDate': _dateStr(endDate),
-      },
+      ApiConfig.setoranHarian,
+      query: {'date': _dateStr(date)},
     );
-    return SetoranData.fromJson(_asMap(res['data'], 'setoran'));
+    return SetoranHarian.fromJson(_asMap(res['data'], 'setoran harian'));
+  }
+
+  // ==================== PENGELUARAN ====================
+  /// Tambah pengeluaran hari ini. [proof] = foto bukti (base64, wajib).
+  static Future<Expense> addExpense({
+    required int amount,
+    required String description,
+    required String proof,
+  }) async {
+    final res = await ApiClient.post(
+      ApiConfig.expenses,
+      body: {'amount': amount, 'description': description, 'proof': proof},
+    );
+    return Expense.fromJson(_asMap(res['data'], 'tambah pengeluaran'));
+  }
+
+  /// Detail pengeluaran beserta foto bukti.
+  static Future<Expense> getExpense(String id) async {
+    final res = await ApiClient.get(ApiConfig.expenseDetail(id));
+    return Expense.fromJson(_asMap(res['data'], 'detail pengeluaran'));
+  }
+
+  /// Hapus pengeluaran (hanya di hari yang sama).
+  static Future<void> deleteExpense(String id) async {
+    await ApiClient.delete(ApiConfig.expenseDetail(id));
   }
 
   /// Performa kurir pada rentang tanggal (maks 92 hari).
