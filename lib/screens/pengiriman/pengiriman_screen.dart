@@ -135,7 +135,7 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
   }
 
   // ============ GETTER DATA PENGIRIMAN ============
-  bool _isDone(Order o) => o.status == 'COMPLETED' || o.hasDeliveryProof;
+  bool _isDone(Order o) => o.isDelivered;
 
   /// Qty awal pengiriman semua toko (sebelum real kirim diedit).
   int get _targetQty => _todayOrders.fold(0, (s, o) => s + o.totalQuantity);
@@ -148,8 +148,8 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
   int get _deliveredQty =>
       _todayOrders.where(_isDone).fold(0, (s, o) => s + o.shippedQuantity);
 
-  /// Total retur semua toko.
-  int get _returQty => _todayOrders.fold(0, (s, o) => s + o.returQuantity);
+  /// Total sisa (tidak terjual) semua toko.
+  int get _returQty => _todayOrders.fold(0, (s, o) => s + o.sisaQuantity);
 
   Map<String, int> get _productSummary {
     final map = <String, int>{};

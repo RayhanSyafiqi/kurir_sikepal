@@ -9,7 +9,7 @@ import '../../../core/utils/image_stamp.dart';
 import '../../../core/utils/invoice_generator.dart';
 import '../../../models/order_model.dart';
 import '../../../services/order_service.dart';
-import '../../../services/retur_service.dart';
+import '../widgets/sisa_sheets.dart';
 import '../../order/order_detail_screen.dart'; // ✅ PASTIKAN BARIS INI ADA
 
 class TransaksiTab extends StatefulWidget {
@@ -65,9 +65,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
   // }
 
   List<Order> get _deliveredOrders {
-    return _all
-        .where((o) => o.hasDeliveryProof || o.status == 'COMPLETED')
-        .toList();
+    return _all.where((o) => o.isDelivered).toList();
   }
 
   List<Order> get _filtered {
@@ -109,7 +107,9 @@ class _TransaksiTabState extends State<TransaksiTab> {
   }
 
   void _selectAllUnpaid() {
-    final unpaid = _filtered.where((o) => !o.isPaid).toList();
+    // Hanya nota yang sisanya sudah dilaporkan yang bisa dibayar
+    final unpaid =
+        _filtered.where((o) => !o.isPaid && o.isSisaReported).toList();
     setState(() {
       final allSelected = unpaid.every((o) => _selectedIds.contains(o.id));
       if (allSelected) {
@@ -126,156 +126,17 @@ class _TransaksiTabState extends State<TransaksiTab> {
     setState(() => _selectedIds.clear());
   }
 
-  Future<void> _askReturBeforePayment(Order order) async {
-    // if (_hasOlderUnpaidOrder(order)) {
-    //   _snack(
-    //       'Terdapat nota pada tanggal sebelumnya yang belum dibayar. Lunasi nota terlama terlebih dahulu!');
-    //   return;
-    // }
-
-    int maxRetur = order.shippedQuantity - order.returQuantity;
-    final returCtrl = TextEditingController(text: '0');
-    final sisaCtrl = TextEditingController(text: '${order.sisaQuantity}');
-    final reasonCtrl = TextEditingController();
-    bool isProcessing = false;
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(24),
-                  topRight: Radius.circular(24),
-                ),
-              ),
-              padding: EdgeInsets.only(
-                top: 24,
-                left: 24,
-                right: 24,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Laporan Transaksi',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Laporkan jika ada barang rusak (retur) atau tidak terjual (sisa).',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: returCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Jumlah Retur / Rusak (Maks: $maxRetur)',
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: reasonCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Alasan Retur (Misal: Rusak, Basi)',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: sisaCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Jumlah Sisa / Tidak Terjual',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: isProcessing
-                              ? null
-                              : () {
-                                  Navigator.pop(ctx);
-                                  _toggleSelect(order.id);
-                                },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                          child: const Text('Lewati',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: isProcessing
-                              ? null
-                              : () async {
-                                  final qty = int.tryParse(returCtrl.text) ?? 0;
-                                  final sisa = int.tryParse(sisaCtrl.text) ?? 0;
-                                  if (qty > maxRetur) {
-                                    _snack('Jumlah retur melebihi batas');
-                                    return;
-                                  }
-                                  setModalState(() => isProcessing = true);
-                                  try {
-                                    await ReturService.process(
-                                      orderId: order.id,
-                                      qty: qty,
-                                      sisaQuantity: sisa,
-                                      reason: reasonCtrl.text.trim(),
-                                    );
-                                    if (ctx.mounted) Navigator.pop(ctx);
-                                    _snack('Laporan transaksi disimpan');
-                                    _toggleSelect(order.id);
-                                    _load();
-                                  } catch (e) {
-                                    if (ctx.mounted) {
-                                      setModalState(() => isProcessing = false);
-                                    }
-                                    _snack('Gagal: $e');
-                                  }
-                                },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF2E7D32),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                          child: isProcessing
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                      color: Colors.white, strokeWidth: 2),
-                                )
-                              : const Text('Simpan & Bayar',
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
+  /// Nota belum dilaporkan → sheet lapor sisa; sudah → preview (terkunci).
+  Future<void> _openSisa(Order order) async {
+    if (order.isSisaReported) {
+      await showSisaPreviewSheet(context, order);
+      return;
+    }
+    final saved = await showSisaReportSheet(context, order);
+    if (!saved || !mounted) return;
+    _snack('Sisa disimpan, nota siap ditagih');
+    setState(() => _selectedIds.add(order.id));
+    _load();
   }
 
   Future<void> _processBulkPayment() async {
@@ -814,7 +675,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
     final isSelected = _selectedIds.contains(o.id);
     final canSelect = !o.isPaid;
 
-    final isReturned = o.returQuantity > 0 || o.sisaQuantity > 0;
+    final reported = o.isSisaReported;
 
     return Material(
       elevation: 3,
@@ -823,13 +684,7 @@ class _TransaksiTabState extends State<TransaksiTab> {
       borderRadius: BorderRadius.circular(AppSizes.radiusLg),
       child: InkWell(
         onTap: canSelect
-            ? () {
-                if (isReturned) {
-                  _toggleSelect(o.id);
-                } else {
-                  _askReturBeforePayment(o);
-                }
-              }
+            ? () => _openSisa(o)
             : () async {
                 await Navigator.push(
                   context,
@@ -862,16 +717,22 @@ class _TransaksiTabState extends State<TransaksiTab> {
             child: Row(
               children: [
                 if (canSelect)
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSizes.md),
-                    child: Icon(
-                      isSelected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
-                      color: isSelected
-                          ? const Color(0xFF2E7D32)
-                          : const Color(0xFFD1D5DB),
-                      size: 26,
+                  // Centang untuk memilih nota yang akan dibayar; nota yang
+                  // belum dilaporkan sisanya membuka sheet lapor sisa dulu.
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => reported ? _toggleSelect(o.id) : _openSisa(o),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: AppSizes.md),
+                      child: Icon(
+                        isSelected
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: isSelected
+                            ? const Color(0xFF2E7D32)
+                            : const Color(0xFFD1D5DB),
+                        size: 26,
+                      ),
                     ),
                   ),
                 Container(
@@ -906,19 +767,24 @@ class _TransaksiTabState extends State<TransaksiTab> {
                               color: Color(0xFF111827),
                             ),
                           ),
-                          if (isReturned) ...[
+                          if (!o.isPaid) ...[
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                  color: Colors.red.shade50,
+                                  color: reported
+                                      ? const Color(0xFFF3F4F6)
+                                      : const Color(0xFFFFF3E0),
                                   borderRadius: BorderRadius.circular(4)),
-                              child: const Text('LAPORAN',
+                              child: Text(
+                                  reported ? 'SISA DILAPORKAN' : 'ISI SISA',
                                   style: TextStyle(
                                       fontSize: 8,
                                       fontWeight: FontWeight.bold,
-                                      color: Colors.red)),
+                                      color: reported
+                                          ? const Color(0xFF6B7280)
+                                          : const Color(0xFFE65100))),
                             ),
                           ],
                         ],
@@ -934,15 +800,18 @@ class _TransaksiTabState extends State<TransaksiTab> {
                               color: Color(0xFF6B7280),
                             ),
                           ),
-                          if (o.sisaQuantity > 0)
-                            Text(
-                              '· Sisa: ${o.sisaQuantity} pcs',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Colors.orange,
-                                fontWeight: FontWeight.bold,
-                              ),
+                          Text(
+                            '· Sisa: ${o.sisaQuantity} pcs',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: o.sisaQuantity > 0
+                                  ? Colors.orange
+                                  : const Color(0xFF6B7280),
+                              fontWeight: o.sisaQuantity > 0
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
+                          ),
                           if (o.returQuantity > 0)
                             Text(
                               '· Retur: ${o.returQuantity} pcs',

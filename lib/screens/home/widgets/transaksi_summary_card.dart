@@ -15,7 +15,7 @@ class TransaksiSummaryCard extends StatelessWidget {
   /// Jumlah toko yang melewati tenggat pembayaran.
   final int warningStores;
 
-  /// Total retur semua toko pada tanggal ini.
+  /// Total sisa (tidak terjual) semua toko pada tanggal ini.
   final int returQty;
 
   /// Total uang yang sudah ditagih.
@@ -82,7 +82,6 @@ class TransaksiSummaryCard extends StatelessWidget {
                     title: 'SISA PRODUK',
                     value: returQty,
                     suffix: 'pcs',
-                    caption: 'retur semua toko',
                     color: const Color(0xFFF57C00),
                   ),
                 ),
@@ -148,8 +147,6 @@ class TransaksiSummaryCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 2),
-          _caption('tertagih / belum tertagih'),
           const SizedBox(height: 8),
           _bar(pct, _green),
         ],
@@ -161,7 +158,7 @@ class TransaksiSummaryCard extends StatelessWidget {
     required String title,
     required int value,
     required String suffix,
-    required String caption,
+    String? caption,
     required Color color,
   }) {
     return _whiteBox(
@@ -196,8 +193,10 @@ class TransaksiSummaryCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 2),
-          _caption(caption),
+          if (caption != null) ...[
+            const SizedBox(height: 2),
+            _caption(caption),
+          ],
         ],
       ),
     );

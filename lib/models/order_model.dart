@@ -21,6 +21,13 @@ class Order {
   final DateTime? paymentProofAt;
   final String? deliveryProof;
   final DateTime? deliveryProofAt;
+
+  /// Foto bukti sisa (hanya ada di detail order).
+  final String? sisaProof;
+  final DateTime? sisaProofAt;
+
+  /// Terisi setelah kurir melaporkan sisa → nota terkunci.
+  final DateTime? sisaReportedAt;
   final Store? store;
   final List<OrderItem> items;
 
@@ -45,6 +52,9 @@ class Order {
     this.paymentProofAt,
     this.deliveryProof,
     this.deliveryProofAt,
+    this.sisaProof,
+    this.sisaProofAt,
+    this.sisaReportedAt,
     this.store,
     this.items = const [],
   });
@@ -78,6 +88,11 @@ class Order {
       deliveryProofAt: json['deliveryProofAt'] == null
           ? null
           : _date(json['deliveryProofAt']),
+      sisaProof: json['sisaProof'] == null ? null : _str(json['sisaProof']),
+      sisaProofAt:
+          json['sisaProofAt'] == null ? null : _date(json['sisaProofAt']),
+      sisaReportedAt:
+          json['sisaReportedAt'] == null ? null : _date(json['sisaReportedAt']),
       store: _parseStore(json['store']),
       items: _parseItems(json['items']),
     );
@@ -88,6 +103,15 @@ class Order {
   bool get hasDeliveryProof =>
       deliveryProof != null && deliveryProof!.isNotEmpty;
   bool get hasPaymentProof => paymentProof != null && paymentProof!.isNotEmpty;
+
+  /// Sudah terkirim: selesai, atau sudah ada bukti kirim. Daftar order dari
+  /// API tidak memuat foto bukti (hanya waktunya), jadi cek keduanya.
+  bool get isDelivered =>
+      status == 'COMPLETED' || deliveryProofAt != null || hasDeliveryProof;
+
+  /// Sisa sudah dilaporkan → nota tidak bisa diedit lagi.
+  bool get isSisaReported => sisaReportedAt != null;
+  bool get hasSisaProof => sisaProof != null && sisaProof!.isNotEmpty;
 
   // ============ HELPERS ============
   static String _str(dynamic v, [String fallback = '']) {

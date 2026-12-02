@@ -94,7 +94,7 @@ class OrderService {
   }
 
   // ==================== UPDATE DELIVERY ====================
-  // ✅ sisaQuantity & returQuantity DIHAPUS dari sini (dipindah ke ReturService)
+  // Sisa dilaporkan lewat reportSisa (sekali, lalu nota terkunci)
   static Future<Order> updateDelivery(
     String id, {
     int? shippedQuantity,
@@ -135,6 +135,28 @@ class OrderService {
       },
     );
     return _asMap(res['data'], context: 'update payment');
+  }
+
+  // ==================== LAPOR SISA ====================
+  /// Lapor sisa (produk tidak terjual) pada nota. Hanya bisa sekali;
+  /// setelah itu nota terkunci. Foto bukti wajib bila [sisaQuantity] > 0.
+  static Future<Map<String, dynamic>> reportSisa(
+    String id, {
+    required int sisaQuantity,
+    String? sisaProof,
+  }) async {
+    if (sisaQuantity < 0) throw Exception('Jumlah sisa tidak valid');
+    if (sisaQuantity > 0 && (sisaProof == null || sisaProof.isEmpty)) {
+      throw Exception('Foto bukti sisa wajib diisi');
+    }
+    final res = await ApiClient.post(
+      ApiConfig.orderSisa(id),
+      body: {
+        'sisaQuantity': sisaQuantity,
+        if (sisaProof != null) 'sisaProof': sisaProof,
+      },
+    );
+    return _asMap(res['data'], context: 'lapor sisa');
   }
 
   // ==================== BULK PAYMENT ====================

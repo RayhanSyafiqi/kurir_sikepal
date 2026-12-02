@@ -54,9 +54,7 @@ class StoreSummaryCard extends StatelessWidget {
   bool get _hasOrder => todayOrder != null;
 
   /// Sudah terkirim = selesai atau sudah ada bukti kirim.
-  bool get _isDelivered =>
-      todayOrder != null &&
-      (todayOrder!.status == 'COMPLETED' || todayOrder!.hasDeliveryProof);
+  bool get _isDelivered => todayOrder != null && todayOrder!.isDelivered;
 
   Color get _tone => isWarning ? const Color(0xFFDC2626) : _accent;
 

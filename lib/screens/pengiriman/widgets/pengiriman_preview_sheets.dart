@@ -10,7 +10,7 @@ const _green = Color(0xFF16A34A);
 const _red = Color(0xFFDC2626);
 
 /// Order dianggap terkirim bila selesai atau sudah ada bukti kirim.
-bool isOrderDelivered(Order o) => o.status == 'COMPLETED' || o.hasDeliveryProof;
+bool isOrderDelivered(Order o) => o.isDelivered;
 
 Map<String, int> _productsOf(Iterable<Order> orders) {
   final map = <String, int>{};

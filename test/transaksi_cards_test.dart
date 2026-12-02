@@ -41,7 +41,8 @@ void main() {
     );
 
     expect(find.text('3 / 7 nota', findRichText: true), findsOneWidget);
-    expect(find.text('tertagih / belum tertagih'), findsOneWidget);
+    expect(find.text('tertagih / belum tertagih'), findsNothing);
+    expect(find.text('retur semua toko'), findsNothing);
     expect(find.text('TGK KEMARIN'), findsNothing);
     expect(find.text('MINGGUAN'), findsNothing);
     expect(find.text('2 toko', findRichText: true), findsOneWidget);

@@ -10,7 +10,6 @@ class ApiConfig {
   // ===== RESOURCES =====
   static const String stores = '/api/mobile/stores';
   static const String orders = '/api/mobile/orders';
-  static const String retur = '/api/mobile/retur';
   static const String routes = '/api/mobile/routes';
   static const String products = '/api/mobile/products';
   static const String bulkPayment = '/api/mobile/orders/bulk-payment';
@@ -24,6 +23,7 @@ class ApiConfig {
   static String routeDetail(String id) => '$routes/$id';
   static String orderDelivery(String id) => '$orders/$id/delivery';
   static String orderPayment(String id) => '$orders/$id/payment';
+  static String orderSisa(String id) => '$orders/$id/sisa';
   static String extraOrderDetail(String id) => '$extraOrders/$id';
   static String extraOrderPayment(String id) => '$extraOrders/$id/payment';
   static String extraOrderDelivery(String id) => '$extraOrders/$id/delivery';

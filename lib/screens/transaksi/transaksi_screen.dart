@@ -102,7 +102,7 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   }
 
   // ============ PER TOKO ============
-  bool _isDelivered(Order o) => o.hasDeliveryProof || o.status == 'COMPLETED';
+  bool _isDelivered(Order o) => o.isDelivered;
 
   List<Order> _storeUnpaid(String storeId) => _allUnpaidOrders
       .where((o) => o.store?.id == storeId && _isDelivered(o))
@@ -145,8 +145,8 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   int get _warningStoresCount =>
       _stores.where((s) => _isStoreWarning(s.id, s.paymentMethod)).length;
 
-  /// Sisa produk = total retur semua toko pada tanggal ini.
-  int get _totalReturQty => _dayOrders.fold(0, (s, o) => s + o.returQuantity);
+  /// Sisa produk = total sisa (tidak terjual) semua toko pada tanggal ini.
+  int get _totalReturQty => _dayOrders.fold(0, (s, o) => s + o.sisaQuantity);
 
   double get _collectedAmount =>
       _paidOrders.fold(0.0, (s, o) => s + o.totalAmount);
