@@ -16,6 +16,9 @@ class CashPayment {
   /// Sudah diterima admin (disetor).
   final bool deposited;
 
+  /// Status pengajuan setoran yang memuat pembayaran ini (PENDING/...).
+  final String? depositStatus;
+
   CashPayment({
     required this.id,
     required this.type,
@@ -24,8 +27,12 @@ class CashPayment {
     this.orderDate,
     required this.amount,
     this.paidAt,
-    required this.deposited,
+    this.deposited = false,
+    this.depositStatus,
   });
+
+  /// Sedang diajukan & menunggu persetujuan admin.
+  bool get awaitingApproval => !deposited && depositStatus == 'PENDING';
 
   bool get isExtra => type == 'EXTRA';
 
@@ -39,6 +46,7 @@ class CashPayment {
         amount: _num(j['amount']),
         paidAt: _dt(j['paidAt']),
         deposited: j['deposited'] == true,
+        depositStatus: j['depositStatus']?.toString(),
       );
 }
 
@@ -55,6 +63,9 @@ class Expense {
   /// Sudah diterima admin bersama setoran → tidak bisa dihapus.
   final bool verified;
 
+  /// Status pengajuan setoran yang memuat pengeluaran ini.
+  final String? depositStatus;
+
   Expense({
     required this.id,
     required this.amount,
@@ -62,7 +73,10 @@ class Expense {
     this.createdAt,
     this.proof,
     this.verified = false,
+    this.depositStatus,
   });
+
+  bool get awaitingApproval => !verified && depositStatus == 'PENDING';
 
   factory Expense.fromJson(Map<String, dynamic> j) => Expense(
         id: j['id']?.toString() ?? '',
@@ -71,6 +85,7 @@ class Expense {
         createdAt: _dt(j['createdAt']),
         proof: j['proof']?.toString(),
         verified: j['verifiedAt'] != null,
+        depositStatus: j['depositStatus']?.toString(),
       );
 }
 
@@ -121,6 +136,100 @@ class SetoranHarian {
       netTotal: _num(t['net']),
       cashPayments: list(j['cashPayments'], CashPayment.fromJson),
       expenses: list(j['expenses'], Expense.fromJson),
+    );
+  }
+}
+
+List<T> _list<T>(dynamic v, T Function(Map<String, dynamic>) f) =>
+    (v is List ? v : const [])
+        .whereType<Map>()
+        .map((e) => f(Map<String, dynamic>.from(e)))
+        .toList();
+
+/// Pembayaran cash & pengeluaran yang bisa diajukan sebagai setoran.
+class DepositCandidates {
+  final List<CashPayment> cashPayments;
+  final List<Expense> expenses;
+
+  DepositCandidates({required this.cashPayments, required this.expenses});
+
+  factory DepositCandidates.fromJson(Map<String, dynamic> j) =>
+      DepositCandidates(
+        cashPayments: _list(j['cashPayments'], CashPayment.fromJson),
+        expenses: _list(j['expenses'], Expense.fromJson),
+      );
+}
+
+/// Pengajuan setoran kurir ke admin.
+class Deposit {
+  final String id;
+  final String status; // PENDING | APPROVED | REJECTED
+  final double cashAmount;
+  final double expenseAmount;
+  final double amount;
+  final String? note;
+  final String? rejectReason;
+  final DateTime? createdAt;
+  final DateTime? reviewedAt;
+  final String? reviewedBy;
+  final List<CashPayment> cashPayments;
+  final List<Expense> expenses;
+
+  Deposit({
+    required this.id,
+    required this.status,
+    required this.cashAmount,
+    required this.expenseAmount,
+    required this.amount,
+    this.note,
+    this.rejectReason,
+    this.createdAt,
+    this.reviewedAt,
+    this.reviewedBy,
+    this.cashPayments = const [],
+    this.expenses = const [],
+  });
+
+  bool get isPending => status == 'PENDING';
+  bool get isApproved => status == 'APPROVED';
+  bool get isRejected => status == 'REJECTED';
+
+  factory Deposit.fromJson(Map<String, dynamic> j) {
+    CashPayment order(Map<String, dynamic> o) => CashPayment(
+          id: o['id']?.toString() ?? '',
+          type: 'ORDER',
+          name: (o['store'] as Map?)?['name']?.toString() ?? '-',
+          route: (o['route'] as Map?)?['name']?.toString(),
+          orderDate: DateTime.tryParse(o['date']?.toString() ?? ''),
+          amount: _num(o['totalAmount']),
+          paidAt: _dt(o['paymentProofAt']),
+          deposited: o['paymentStatus'] == 'VERIFIED',
+        );
+    CashPayment extra(Map<String, dynamic> e) => CashPayment(
+          id: e['id']?.toString() ?? '',
+          type: 'EXTRA',
+          name: e['customerName']?.toString() ?? 'Orderan tambahan',
+          orderDate: DateTime.tryParse(e['date']?.toString() ?? ''),
+          amount: _num(e['totalAmount']),
+          paidAt: _dt(e['paymentProofAt']),
+          deposited: e['paymentStatus'] == 'VERIFIED',
+        );
+    return Deposit(
+      id: j['id']?.toString() ?? '',
+      status: j['status']?.toString() ?? 'PENDING',
+      cashAmount: _num(j['cashAmount']),
+      expenseAmount: _num(j['expenseAmount']),
+      amount: _num(j['amount']),
+      note: j['note']?.toString(),
+      rejectReason: j['rejectReason']?.toString(),
+      createdAt: _dt(j['createdAt']),
+      reviewedAt: _dt(j['reviewedAt']),
+      reviewedBy: (j['reviewedBy'] as Map?)?['name']?.toString(),
+      cashPayments: [
+        ..._list(j['orders'], order),
+        ..._list(j['extraOrders'], extra),
+      ],
+      expenses: _list(j['expenses'], Expense.fromJson),
     );
   }
 }

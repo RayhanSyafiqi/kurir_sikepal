@@ -49,6 +49,46 @@ class ReportService {
     await ApiClient.delete(ApiConfig.expenseDetail(id));
   }
 
+  // ==================== PENGAJUAN SETORAN ====================
+  /// Pembayaran cash & pengeluaran yang bisa diajukan sebagai setoran.
+  static Future<DepositCandidates> getDepositCandidates() async {
+    final res = await ApiClient.get(ApiConfig.depositCandidates);
+    return DepositCandidates.fromJson(_asMap(res['data'], 'kandidat setoran'));
+  }
+
+  /// Ajukan setoran ke admin. Total uang dihitung ulang di server.
+  static Future<void> createDeposit({
+    required List<CashPayment> payments,
+    required List<Expense> expenses,
+    String? note,
+  }) async {
+    await ApiClient.post(
+      ApiConfig.deposits,
+      body: {
+        'orderIds': [
+          for (final p in payments)
+            if (!p.isExtra) p.id
+        ],
+        'extraOrderIds': [
+          for (final p in payments)
+            if (p.isExtra) p.id
+        ],
+        'expenseIds': [for (final e in expenses) e.id],
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+  }
+
+  /// Riwayat pengajuan setoran (terbaru dulu).
+  static Future<List<Deposit>> getDeposits() async {
+    final res = await ApiClient.get(ApiConfig.deposits);
+    final data = res['data'];
+    return (data is List ? data : const [])
+        .whereType<Map>()
+        .map((e) => Deposit.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
   /// Performa kurir pada rentang tanggal (maks 92 hari).
   static Future<PerformaResult> getPerforma({
     required DateTime startDate,

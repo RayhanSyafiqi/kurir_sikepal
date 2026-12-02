@@ -8,6 +8,8 @@ import '../../widgets/date_nav_bar.dart';
 import '../../widgets/error_state.dart';
 import '../../widgets/loading_state.dart';
 import '../../widgets/yellow_header.dart';
+import 'create_deposit_screen.dart';
+import 'widgets/deposit_widgets.dart';
 import 'widgets/expense_sheets.dart';
 
 /// Setoran kurir per tanggal bayar:
@@ -25,6 +27,7 @@ class _SetoranScreenState extends State<SetoranScreen> {
   bool _loading = true;
   String? _error;
   SetoranHarian? _data;
+  List<Deposit> _deposits = [];
   DateTime _date = DateTime.now();
 
   @override
@@ -39,10 +42,15 @@ class _SetoranScreenState extends State<SetoranScreen> {
       _error = null;
     });
     try {
-      final data = await ReportService.getSetoranHarian(_date);
+      final results = await Future.wait([
+        ReportService.getSetoranHarian(_date),
+        // Riwayat pengajuan tidak boleh menggagalkan halaman
+        ReportService.getDeposits().catchError((_) => <Deposit>[]),
+      ]);
       if (!mounted) return;
       setState(() {
-        _data = data;
+        _data = results[0] as SetoranHarian;
+        _deposits = results[1] as List<Deposit>;
         _loading = false;
       });
     } catch (e) {
@@ -65,10 +73,18 @@ class _SetoranScreenState extends State<SetoranScreen> {
     final deleted = await showExpenseDetailSheet(
       context,
       e,
-      canDelete: (_data?.isToday ?? false) && !e.verified,
+      canDelete:
+          (_data?.isToday ?? false) && !e.verified && !e.awaitingApproval,
     );
     if (!deleted || !mounted) return;
     _snack('Pengeluaran dihapus');
+    _load();
+  }
+
+  Future<void> _createDeposit() async {
+    final ok = await CreateDepositScreen.open(context);
+    if (!ok || !mounted) return;
+    _snack('Setoran diajukan, menunggu persetujuan admin');
     _load();
   }
 
@@ -123,6 +139,11 @@ class _SetoranScreenState extends State<SetoranScreen> {
         children: [
           const SizedBox(height: AppSizes.md),
           _pendingCard(d),
+          if (_deposits.isNotEmpty)
+            DepositHistory(
+              deposits: _deposits,
+              onTap: (dep) => showDepositDetailSheet(context, dep),
+            ),
           DateNavBar(
             selectedDate: _date,
             onChanged: (v) {
@@ -231,6 +252,28 @@ class _SetoranScreenState extends State<SetoranScreen> {
               color: Colors.white.withValues(alpha: 0.9),
             ),
           ),
+          if (d.pendingCash > 0) ...[
+            const SizedBox(height: AppSizes.md),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton.icon(
+                onPressed: _createDeposit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.accentDark,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                  ),
+                ),
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: const Text(
+                  'Setor ke Admin',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -373,8 +416,16 @@ class _SetoranScreenState extends State<SetoranScreen> {
       subtitle: sub,
       amount: Formatters.currency(p.amount),
       amountColor: AppColors.textPrimary,
-      badge: p.deposited ? 'Sudah disetor' : 'Belum disetor',
-      badgeColor: p.deposited ? _green : AppColors.accent,
+      badge: p.deposited
+          ? 'Sudah disetor'
+          : p.awaitingApproval
+              ? 'Menunggu admin'
+              : 'Belum disetor',
+      badgeColor: p.deposited
+          ? _green
+          : p.awaitingApproval
+              ? AppColors.info
+              : AppColors.accent,
     );
   }
 
@@ -390,8 +441,12 @@ class _SetoranScreenState extends State<SetoranScreen> {
           time == null ? 'Ketuk untuk lihat bukti' : '$time • Lihat bukti',
       amount: '−${Formatters.currency(e.amount)}',
       amountColor: expenseColor,
-      badge: e.verified ? 'Diterima admin' : null,
-      badgeColor: _green,
+      badge: e.verified
+          ? 'Diterima admin'
+          : e.awaitingApproval
+              ? 'Menunggu admin'
+              : null,
+      badgeColor: e.verified ? _green : AppColors.info,
       onTap: () => _openExpense(e),
     );
   }

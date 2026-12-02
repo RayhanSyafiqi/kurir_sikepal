@@ -18,6 +18,8 @@ class ApiConfig {
   static const String setoran = '/api/mobile/setoran';
   static const String setoranHarian = '/api/mobile/setoran/harian';
   static const String expenses = '/api/mobile/expenses';
+  static const String deposits = '/api/mobile/deposits';
+  static const String depositCandidates = '/api/mobile/deposits/candidates';
   static const String performa = '/api/mobile/performa';
 
   static String storeDetail(String id) => '$stores/$id';
