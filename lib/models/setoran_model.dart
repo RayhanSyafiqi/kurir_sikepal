@@ -172,6 +172,9 @@ class Deposit {
   final DateTime? createdAt;
   final DateTime? reviewedAt;
   final String? reviewedBy;
+
+  /// Waktu foto bukti setoran diambil (foto diambil terpisah lewat detail).
+  final DateTime? proofAt;
   final List<CashPayment> cashPayments;
   final List<Expense> expenses;
 
@@ -186,6 +189,7 @@ class Deposit {
     this.createdAt,
     this.reviewedAt,
     this.reviewedBy,
+    this.proofAt,
     this.cashPayments = const [],
     this.expenses = const [],
   });
@@ -193,6 +197,7 @@ class Deposit {
   bool get isPending => status == 'PENDING';
   bool get isApproved => status == 'APPROVED';
   bool get isRejected => status == 'REJECTED';
+  bool get hasProof => proofAt != null;
 
   factory Deposit.fromJson(Map<String, dynamic> j) {
     CashPayment order(Map<String, dynamic> o) => CashPayment(
@@ -225,6 +230,7 @@ class Deposit {
       createdAt: _dt(j['createdAt']),
       reviewedAt: _dt(j['reviewedAt']),
       reviewedBy: (j['reviewedBy'] as Map?)?['name']?.toString(),
+      proofAt: _dt(j['proofAt']),
       cashPayments: [
         ..._list(j['orders'], order),
         ..._list(j['extraOrders'], extra),

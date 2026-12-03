@@ -6,6 +6,13 @@ import 'package:intl/intl.dart' show DateFormat;
 class ImageStamp {
   ImageStamp._();
 
+  /// Label zona waktu yang dicetak di foto.
+  static const zoneLabel = 'WIB (GMT+7)';
+
+  /// Waktu [t] dalam WIB, sebagai DateTime UTC yang angka jam/tanggalnya
+  /// sudah WIB — siap diformat tanpa terpengaruh zona waktu HP.
+  static DateTime wib(DateTime t) => t.toUtc().add(const Duration(hours: 7));
+
   /// Batas ukuran output (byte). Default 1.5 MB
   static const int _maxBytes = 1500000;
 
@@ -17,7 +24,8 @@ class ImageStamp {
     String? label,
     String? locationText,
   }) async {
-    final ts = time ?? DateTime.now();
+    // Selalu tampilkan waktu WIB (UTC+7), apa pun zona waktu di HP
+    final ts = wib(time ?? DateTime.now());
 
     // Decode image
     final codec = await ui.instantiateImageCodec(imageBytes);
@@ -59,8 +67,8 @@ class ImageStamp {
 
     // ✅ Perbaikan: Masukkan locationText ke dalam teks gambar
     String text = label != null
-        ? '$label\n$dateStr • $timeStr WIB'
-        : '$dateStr\n$timeStr WIB';
+        ? '$label\n$dateStr • $timeStr $zoneLabel'
+        : '$dateStr\n$timeStr $zoneLabel';
 
     if (locationText != null && locationText.isNotEmpty) {
       text += '\n$locationText';

@@ -29,6 +29,7 @@ class ApiConfig {
   static String orderPayment(String id) => '$orders/$id/payment';
   static String orderSisa(String id) => '$orders/$id/sisa';
   static String expenseDetail(String id) => '$expenses/$id';
+  static String depositDetail(String id) => '$deposits/$id';
   static String extraOrderDetail(String id) => '$extraOrders/$id';
   static String extraOrderPayment(String id) => '$extraOrders/$id/payment';
   static String extraOrderDelivery(String id) => '$extraOrders/$id/delivery';

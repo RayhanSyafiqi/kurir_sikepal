@@ -44,8 +44,8 @@ class ProductStyle {
   }
 }
 
-/// Chip produk: angka qty + nama produk, berwarna sesuai produk.
-/// Mengisi lebar yang tersedia (dipakai di dalam [ProductChipGrid]).
+/// Kotak produk: angka qty di atas, nama produk satu baris di bawah,
+/// berwarna sesuai produk. Mengisi lebar yang tersedia.
 class ProductQtyChip extends StatelessWidget {
   final String name;
   final int qty;
@@ -56,43 +56,42 @@ class ProductQtyChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = ProductStyle.color(name);
     return Container(
-      padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
+      padding: const EdgeInsets.fromLTRB(4, 7, 4, 7),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            constraints: const BoxConstraints(minWidth: 28),
-            height: 24,
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
+          Text(
+            '$qty',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 18,
+              height: 1.1,
+              fontWeight: FontWeight.w900,
               color: color,
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Text(
-              '$qty',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-              ),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              name.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: color,
-                letterSpacing: 0.2,
+          const SizedBox(height: 3),
+          // Nama selalu satu baris; mengecil bila tidak muat. Tinggi tetap
+          // agar semua kotak dalam satu baris rata.
+          SizedBox(
+            height: 14,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                name.toUpperCase(),
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                  letterSpacing: 0.2,
+                ),
               ),
             ),
           ),
@@ -102,36 +101,42 @@ class ProductQtyChip extends StatelessWidget {
   }
 }
 
-/// Grid chip produk 2 kolom, urut sesuai [ProductStyle.compare].
+/// Semua produk dalam satu baris, lebar rata, urut sesuai
+/// [ProductStyle.compare]. Lebih dari [maxPerRow] produk → baris baru.
 class ProductChipGrid extends StatelessWidget {
   final Map<String, int> products;
   final double spacing;
+  final int maxPerRow;
 
   const ProductChipGrid({
     super.key,
     required this.products,
     this.spacing = 6,
+    this.maxPerRow = 5,
   });
 
   @override
   Widget build(BuildContext context) {
     final entries = products.entries.toList()
       ..sort((a, b) => ProductStyle.compare(a.key, b.key));
+    final perRow = entries.length <= maxPerRow
+        ? entries.length
+        : (entries.length / ((entries.length / maxPerRow).ceil())).ceil();
     final rows = <Widget>[];
-    for (var i = 0; i < entries.length; i += 2) {
-      final left = entries[i];
-      final right = i + 1 < entries.length ? entries[i + 1] : null;
+    for (var i = 0; i < entries.length; i += perRow) {
+      final chunk = entries.skip(i).take(perRow).toList();
       rows.add(Padding(
         padding: EdgeInsets.only(top: i == 0 ? 0 : spacing),
         child: Row(
           children: [
-            Expanded(child: ProductQtyChip(name: left.key, qty: left.value)),
-            SizedBox(width: spacing),
-            Expanded(
-              child: right == null
-                  ? const SizedBox.shrink()
-                  : ProductQtyChip(name: right.key, qty: right.value),
-            ),
+            for (var j = 0; j < perRow; j++) ...[
+              if (j > 0) SizedBox(width: spacing),
+              Expanded(
+                child: j < chunk.length
+                    ? ProductQtyChip(name: chunk[j].key, qty: chunk[j].value)
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ],
         ),
       ));

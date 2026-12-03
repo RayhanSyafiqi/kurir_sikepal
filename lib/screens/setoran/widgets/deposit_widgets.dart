@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../models/setoran_model.dart';
+import '../../../services/report_service.dart';
 import 'expense_sheets.dart';
 
 const _green = Color(0xFF16A34A);
@@ -142,6 +145,8 @@ class _DepositTile extends StatelessWidget {
 /// Rincian satu pengajuan setoran.
 Future<void> showDepositDetailSheet(BuildContext context, Deposit d) {
   final info = depositStatusInfo(d);
+  // Foto bukti hanya ada di detail → ambil sekali
+  final proof = d.hasProof ? ReportService.getDepositProof(d.id) : null;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -230,6 +235,52 @@ Future<void> showDepositDetailSheet(BuildContext context, Deposit d) {
                       fontSize: 12, color: AppColors.textSecondary)),
             ],
             const SizedBox(height: AppSizes.lg),
+            if (proof != null) ...[
+              const Text(
+                'FOTO BUKTI SETORAN',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textHint,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const SizedBox(height: 6),
+              FutureBuilder<String?>(
+                future: proof,
+                builder: (ctx, snap) {
+                  if (snap.connectionState != ConnectionState.done) {
+                    return const SizedBox(
+                      height: 160,
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final data = snap.data;
+                  if (data == null) {
+                    return const Text('Foto bukti tidak dapat dimuat',
+                        style: TextStyle(
+                            fontSize: 12, color: AppColors.textSecondary));
+                  }
+                  try {
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                      child: Image.memory(
+                        base64Decode(data.startsWith('data:')
+                            ? data.split(',').last
+                            : data),
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    );
+                  } catch (_) {
+                    return const Text('Foto bukti rusak',
+                        style: TextStyle(
+                            fontSize: 12, color: AppColors.textSecondary));
+                  }
+                },
+              ),
+              const SizedBox(height: AppSizes.lg),
+            ],
             for (final p in d.cashPayments)
               _row(p.name.toUpperCase(), Formatters.currency(p.amount),
                   AppColors.textPrimary),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
@@ -11,8 +12,10 @@ import '../../core/constants/app_sizes.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/image_stamp.dart';
 import '../../core/utils/invoice_generator.dart';
+import '../../core/utils/location_helper.dart';
 import '../../models/order_model.dart';
 import '../../services/order_service.dart';
+import '../../widgets/nota_print.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/yellow_header.dart';
 
@@ -165,6 +168,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     if (confirm != true) return;
 
+    // Titik koordinat bukti kirim: minta izin dulu, lalu cari posisi
+    // bersamaan dengan kurir memotret.
+    try {
+      await LocationHelper.ensurePermission();
+    } catch (e) {
+      _snack(e.toString());
+      return;
+    }
+    final positionFuture = LocationHelper.current()
+        .then<Position?>((p) => p, onError: (_) => null);
+
     final actualShipped = tempItemsQty.values.fold(0, (a, b) => a + b);
 
     ImageSource source = ImageSource.camera;
@@ -186,9 +200,18 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     setState(() => _saving = true);
     try {
+      final position = await positionFuture;
+      if (position == null) {
+        _snack('Lokasi belum terdeteksi. Pindah ke tempat terbuka lalu '
+            'foto ulang.');
+        return;
+      }
       final raw = await picked.readAsBytes();
-      final stamped =
-          await ImageStamp.addTimestamp(raw, label: 'BUKTI PENGIRIMAN');
+      final stamped = await ImageStamp.addTimestamp(
+        raw,
+        label: 'BUKTI PENGIRIMAN',
+        locationText: LocationHelper.stampText(position),
+      );
 
       if (stamped.length > 2 * 1024 * 1024) {
         _snack('Gambar masih terlalu besar.');
@@ -259,6 +282,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             subtitle: _order != null
                 ? (_order!.store?.name ?? 'Toko tidak diketahui')
                 : 'Memuat...',
+            trailing: _order == null
+                ? null
+                : IconButton(
+                    tooltip: 'Cetak nota (printer thermal)',
+                    onPressed: () => printNotas(context, [_order!]),
+                    icon: const Icon(Icons.print_rounded, color: Colors.white),
+                  ),
           ),
           Expanded(
             child: _loading

@@ -60,6 +60,7 @@ class ReportService {
   static Future<void> createDeposit({
     required List<CashPayment> payments,
     required List<Expense> expenses,
+    required String proof,
     String? note,
   }) async {
     await ApiClient.post(
@@ -74,9 +75,17 @@ class ReportService {
             if (p.isExtra) p.id
         ],
         'expenseIds': [for (final e in expenses) e.id],
+        'proof': proof,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       },
     );
+  }
+
+  /// Foto bukti setoran (base64), null bila tidak ada.
+  static Future<String?> getDepositProof(String id) async {
+    final res = await ApiClient.get(ApiConfig.depositDetail(id));
+    final proof = _asMap(res['data'], 'bukti setoran')['proof'];
+    return proof is String && proof.isNotEmpty ? proof : null;
   }
 
   /// Riwayat pengajuan setoran (terbaru dulu).

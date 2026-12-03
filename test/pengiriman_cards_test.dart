@@ -133,7 +133,7 @@ void main() {
     expect(find.text('SELISIH'), findsOneWidget);
   });
 
-  testWidgets('Chip produk tersusun 2 per baris', (tester) async {
+  testWidgets('Chip produk sebaris rata', (tester) async {
     await _pump(
       tester,
       const ProductChipGrid(products: {
@@ -146,14 +146,22 @@ void main() {
     );
     final chips = find.byType(ProductQtyChip);
     expect(chips, findsNWidgets(5));
-    double y(String name) => tester
-        .getTopLeft(find.widgetWithText(ProductQtyChip, name.toUpperCase()))
-        .dy;
-    // Baris 1: Tuna Pedas | Tuna Mayo, baris 2: Ayam Mayo | Ayam Pedas
-    expect(y('Tuna Pedas'), y('Tuna Mayo'));
-    expect(y('Ayam Mayo'), y('Ayam Pedas'));
-    expect(y('Ayam Mayo'), greaterThan(y('Tuna Pedas')));
-    expect(y('Menu Bulanan'), greaterThan(y('Ayam Mayo')));
+    Rect r(String name) =>
+        tester.getRect(find.widgetWithText(ProductQtyChip, name.toUpperCase()));
+    // Semua dalam satu baris, urut & lebarnya sama
+    final order = [
+      'Tuna Pedas',
+      'Tuna Mayo',
+      'Ayam Mayo',
+      'Ayam Pedas',
+      'Menu Bulanan'
+    ];
+    for (var i = 1; i < order.length; i++) {
+      expect(r(order[i]).top, r(order.first).top);
+      expect(r(order[i]).left, greaterThan(r(order[i - 1]).left));
+      expect(r(order[i]).width, closeTo(r(order.first).width, 0.01));
+    }
+    expect(tester.takeException(), isNull); // tidak ada overflow
   });
 
   testWidgets('Preview produk belum terkirim & status toko', (tester) async {

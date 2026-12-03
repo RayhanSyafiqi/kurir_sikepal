@@ -16,6 +16,7 @@ import '../../widgets/yellow_header.dart';
 import '../../widgets/loading_state.dart';
 import '../../widgets/date_nav_bar.dart';
 import '../../widgets/store_search.dart';
+import '../../widgets/nota_print.dart';
 import '../order/create_order_sheet.dart';
 import '../order/extra_order_sheet.dart';
 
@@ -272,8 +273,15 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
     if (choice == null || !mounted) return;
 
     if (choice == 'REGULAR') {
+      final before = _todayOrders.map((o) => o.id).toSet();
       final result = await CreateOrderSheet.show(context);
-      if (result == true && mounted) _load();
+      if (result == true && mounted) {
+        await _load();
+        if (!mounted) return;
+        final created =
+            _todayOrders.where((o) => !before.contains(o.id)).toList();
+        if (created.isNotEmpty) await _offerPrint(created);
+      }
     } else {
       final todayStoreNames = _todayOrders
           .map((o) => o.store?.name ?? '')
@@ -286,6 +294,40 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
         todayStoreNames: todayStoreNames,
       );
       if (result == true && mounted) _load();
+    }
+  }
+
+  /// Setelah order dibuat: tawarkan cetak nota thermal.
+  Future<void> _offerPrint(List<Order> created) async {
+    final names = created.map((o) => o.store?.name ?? o.name).join(', ');
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
+        ),
+        icon:
+            const Icon(Icons.print_rounded, color: Color(0xFFFF7043), size: 32),
+        title: const Text('Order dibuat'),
+        content: Text('Cetak nota untuk $names sekarang?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Nanti'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFF7043),
+            ),
+            icon: const Icon(Icons.print_rounded, size: 18),
+            label: const Text('Cetak Nota'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) {
+      await printNotas(context, created, courierName: _user?.name);
     }
   }
 
@@ -430,6 +472,16 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                           current: _deliveredStores,
                           total: _stores.length,
                         ),
+                        if (printableOrders(_todayOrders).isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          _PrintButton(
+                            onTap: () => showPrintAllSheet(
+                              context,
+                              orders: _todayOrders,
+                              courierName: _user?.name,
+                            ),
+                          ),
+                        ],
                         const SizedBox(width: 8),
                         SearchToggleButton(
                           active: _searching,
@@ -537,6 +589,35 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
           ),
           if (trailing != null) trailing,
         ],
+      ),
+    );
+  }
+}
+
+/// Tombol bulat 🖨 untuk cetak nota semua toko.
+class _PrintButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _PrintButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 2,
+      shadowColor: const Color(0x331F2937),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: const SizedBox(
+          width: 38,
+          height: 38,
+          child: Tooltip(
+            message: 'Cetak nota semua toko',
+            child:
+                Icon(Icons.print_rounded, size: 20, color: Color(0xFF374151)),
+          ),
+        ),
       ),
     );
   }

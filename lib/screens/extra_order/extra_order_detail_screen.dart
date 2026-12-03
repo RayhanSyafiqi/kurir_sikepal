@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 // import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/image_picker_helper.dart';
 import '../../core/utils/image_stamp.dart';
+import '../../core/utils/location_helper.dart';
 import '../../models/extra_order_model.dart';
 import '../../services/extra_order_service.dart';
 import '../../widgets/status_badge.dart';
@@ -49,15 +51,33 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
 
   // ============ BUKTI KIRIM ============
   Future<void> _captureDeliveryProof() async {
+    // Titik koordinat bukti kirim
+    try {
+      await LocationHelper.ensurePermission();
+    } catch (e) {
+      _snack(e.toString());
+      return;
+    }
+    final positionFuture = LocationHelper.current()
+        .then<Position?>((p) => p, onError: (_) => null);
+
+    if (!mounted) return;
     final picked = await ImagePickerHelper.pickImage(context);
     if (picked == null) return;
 
     setState(() => _saving = true);
     try {
+      final position = await positionFuture;
+      if (position == null) {
+        _snack('Lokasi belum terdeteksi. Pindah ke tempat terbuka lalu '
+            'foto ulang.');
+        return;
+      }
       final raw = await picked.readAsBytes();
       final stamped = await ImageStamp.addTimestamp(
         raw,
         label: 'BUKTI PENGIRIMAN (EXTRA)',
+        locationText: LocationHelper.stampText(position),
       );
 
       if (stamped.length > 2 * 1024 * 1024) {

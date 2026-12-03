@@ -1,7 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/image_stamp.dart';
 import '../../models/setoran_model.dart';
 import '../../services/report_service.dart';
 import '../../widgets/date_nav_bar.dart';
@@ -38,6 +43,10 @@ class _CreateDepositScreenState extends State<CreateDepositScreen> {
   final _selectedCash = <String>{};
   final _selectedExpense = <String>{};
   final _noteCtrl = TextEditingController();
+
+  /// Foto bukti serah terima uang (sudah bertimestamp WIB).
+  Uint8List? _photo;
+  bool _processingPhoto = false;
 
   @override
   void initState() {
@@ -91,7 +100,44 @@ class _CreateDepositScreenState extends State<CreateDepositScreen> {
   double get _expenseTotal => _expenseChosen.fold(0.0, (s, e) => s + e.amount);
   double get _net => _cashTotal - _expenseTotal;
 
+  /// Foto langsung dari kamera (bukan galeri) agar waktunya asli.
+  Future<void> _takePhoto() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.camera,
+      imageQuality: 70,
+      maxWidth: 1280,
+      maxHeight: 1280,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _processingPhoto = true);
+    try {
+      final stamped = await ImageStamp.addTimestamp(
+        await picked.readAsBytes(),
+        label: 'BUKTI SETORAN KE ADMIN',
+      );
+      if (!mounted) return;
+      if (stamped.length > 3 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Foto terlalu besar, coba lagi')),
+        );
+        return;
+      }
+      setState(() => _photo = stamped);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memproses foto: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _processingPhoto = false);
+    }
+  }
+
   Future<void> _submit() async {
+    if (_photo == null) {
+      await _takePhoto();
+      if (_photo == null || !mounted) return;
+    }
     final cash = _cashChosen;
     final ok = await showDialog<bool>(
       context: context,
@@ -140,6 +186,7 @@ class _CreateDepositScreenState extends State<CreateDepositScreen> {
       await ReportService.createDeposit(
         payments: cash,
         expenses: _expenseChosen,
+        proof: base64Encode(_photo!),
         note: _noteCtrl.text,
       );
       if (!mounted) return;
@@ -233,6 +280,15 @@ class _CreateDepositScreenState extends State<CreateDepositScreen> {
           _section('Pengeluaran'),
           ...d.expenses.map(_expenseTile),
         ],
+        _section('Foto Bukti Setoran'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSizes.lg),
+          child: _DepositPhotoBox(
+            photo: _photo,
+            busy: _processingPhoto,
+            onTap: _submitting || _processingPhoto ? null : _takePhoto,
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
               AppSizes.lg, AppSizes.lg, AppSizes.lg, 0),
@@ -455,7 +511,9 @@ class _CreateDepositScreenState extends State<CreateDepositScreen> {
                     : Text(
                         _cashChosen.isEmpty
                             ? 'Pilih minimal 1 toko'
-                            : 'Ajukan Setoran',
+                            : _photo == null
+                                ? 'Foto Bukti & Ajukan'
+                                : 'Ajukan Setoran',
                         style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w800),
                       ),
@@ -482,4 +540,112 @@ class _CreateDepositScreenState extends State<CreateDepositScreen> {
           ],
         ),
       );
+}
+
+/// Kotak foto bukti setoran: ajakan memotret, atau pratinjau + "Foto ulang".
+class _DepositPhotoBox extends StatelessWidget {
+  final Uint8List? photo;
+  final bool busy;
+  final VoidCallback? onTap;
+
+  const _DepositPhotoBox({
+    required this.photo,
+    required this.busy,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppSizes.radiusLg);
+    Widget child;
+    if (busy) {
+      child = const SizedBox(
+        height: 140,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    } else if (photo == null) {
+      child = Container(
+        height: 140,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(
+              color: AppColors.accent.withValues(alpha: 0.45), width: 1.5),
+        ),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.photo_camera_rounded, size: 34, color: AppColors.accent),
+            SizedBox(height: 6),
+            Text(
+              'Foto uang yang diserahkan (wajib)',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Tanggal, jam & zona waktu (WIB) tercetak otomatis',
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      );
+    } else {
+      child = Stack(
+        children: [
+          Image.memory(photo!,
+              height: 200, width: double.infinity, fit: BoxFit.cover),
+          Positioned(
+            left: 8,
+            top: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF16A34A),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_rounded, size: 14, color: Colors.white),
+                  SizedBox(width: 4),
+                  Text('Foto siap',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white)),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Text(
+                'Foto ulang',
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Material(
+      color: Colors.white,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: child),
+    );
+  }
 }
