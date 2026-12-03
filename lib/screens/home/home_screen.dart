@@ -8,7 +8,7 @@ import '../transaksi/transaksi_screen.dart';
 import '../setoran/setoran_screen.dart';
 import '../performa/performa_screen.dart';
 import '../menu/menu_screen.dart';
-import '../attendance/attendance_screen.dart'; // ✅ Hanya butuh ini sekarang
+import '../attendance/attendance_menu_screen.dart';
 import '../../core/constants/app_colors.dart';
 import '../../widgets/yellow_header.dart';
 import 'package:intl/intl.dart';
@@ -121,8 +121,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: Colors.white
-                                            .withValues(alpha: 0.9),
+                                        color:
+                                            Colors.white.withValues(alpha: 0.9),
                                       ),
                                     ),
                                     Text(
@@ -184,8 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color:
-                                        Colors.white.withValues(alpha: 0.9),
+                                    color: Colors.white.withValues(alpha: 0.9),
                                   ),
                                 ),
                               ],
@@ -225,7 +224,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                              builder: (_) => const AttendanceScreen()),
+                              builder: (_) => const AttendanceMenuScreen()),
                         );
                       })),
                       const SizedBox(width: AppSizes.md),

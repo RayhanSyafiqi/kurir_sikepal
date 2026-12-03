@@ -1,17 +1,88 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:camera/camera.dart' show XFile;
+import 'package:geolocator/geolocator.dart' show Position;
+import 'package:image_picker/image_picker.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/network/api_client.dart';
 import '../../core/utils/image_stamp.dart';
+import '../../core/utils/location_helper.dart';
 import '../../core/constants/app_colors.dart';
 import '../../widgets/yellow_header.dart';
 import '../../widgets/loading_state.dart';
 import 'face_capture_screen.dart';
 
+/// Jenis foto di menu Absensi.
+enum AttendanceKind {
+  /// Absen harian: selfie kamera depan + deteksi wajah.
+  attendance(
+    apiType: 'ATTENDANCE',
+    title: 'Absensi Kurir',
+    subtitle: 'Foto selfie + lokasi GPS',
+    stampLabel: 'ABSENSI KURIR',
+    noun: 'Absensi',
+    emptyTitle: 'Anda Belum Absen Hari Ini',
+    emptyText: 'Pastikan Anda berada di lokasi yang benar.\nSistem akan '
+        'membuka kamera depan untuk mengambil foto beserta waktu & titik '
+        'koordinat GPS Anda.',
+    cameraHint: 'Kamera depan',
+    cameraIcon: Icons.camera_front_rounded,
+    actionText: 'Buka Kamera & Absen',
+    retryText: 'Absen Ulang',
+    icon: Icons.how_to_reg_rounded,
+  ),
+
+  /// Foto box: foto produk/box yang dibawa, kamera belakang biasa.
+  photoBox(
+    apiType: 'PHOTO_BOX',
+    title: 'Foto Box',
+    subtitle: 'Foto box produk + lokasi GPS',
+    stampLabel: 'FOTO BOX',
+    noun: 'Foto Box',
+    emptyTitle: 'Belum Foto Box Hari Ini',
+    emptyText: 'Siapkan box produk yang akan dibawa.\nSistem akan membuka '
+        'kamera untuk memotret box beserta waktu & titik koordinat GPS Anda.',
+    cameraHint: 'Kamera belakang',
+    cameraIcon: Icons.photo_camera_back_rounded,
+    actionText: 'Buka Kamera & Foto Box',
+    retryText: 'Foto Ulang',
+    icon: Icons.inventory_2_rounded,
+  );
+
+  const AttendanceKind({
+    required this.apiType,
+    required this.title,
+    required this.subtitle,
+    required this.stampLabel,
+    required this.noun,
+    required this.emptyTitle,
+    required this.emptyText,
+    required this.cameraHint,
+    required this.cameraIcon,
+    required this.actionText,
+    required this.retryText,
+    required this.icon,
+  });
+
+  final String apiType;
+  final String title;
+  final String subtitle;
+  final String stampLabel;
+  final String noun;
+  final String emptyTitle;
+  final String emptyText;
+  final String cameraHint;
+  final IconData cameraIcon;
+  final String actionText;
+  final String retryText;
+  final IconData icon;
+
+  String get todayPath => '/api/mobile/attendance/today?type=$apiType';
+}
+
 class AttendanceScreen extends StatefulWidget {
-  const AttendanceScreen({super.key});
+  final AttendanceKind kind;
+
+  const AttendanceScreen({super.key, this.kind = AttendanceKind.attendance});
 
   @override
   State<AttendanceScreen> createState() => _AttendanceScreenState();
@@ -31,7 +102,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   // ✅ Ambil data absensi hari ini
   Future<void> _fetchAttendance() async {
     try {
-      final res = await ApiClient.get('/api/mobile/attendance/today');
+      final res = await ApiClient.get(widget.kind.todayPath);
+      if (!mounted) return;
       if (res['success'] == true && res['data'] != null) {
         setState(() => _todayAttendance = res['data']);
       } else {
@@ -39,41 +111,52 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       }
     } catch (e) {
       debugPrint('Belum absen atau gagal cek status: $e');
-      setState(() => _todayAttendance = null);
+      if (mounted) setState(() => _todayAttendance = null);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  // ✅ Logika Absen
+  /// Ambil foto: absensi = kamera depan + deteksi wajah,
+  /// foto box = kamera belakang biasa.
+  Future<XFile?> _capture() {
+    if (widget.kind == AttendanceKind.attendance) {
+      return FaceCaptureScreen.open(context);
+    }
+    return ImagePicker().pickImage(
+      source: ImageSource.camera,
+      preferredCameraDevice: CameraDevice.rear,
+      imageQuality: 70,
+      maxWidth: 1280,
+      maxHeight: 1280,
+    );
+  }
+
+  // ✅ Logika Absen / Foto Box
   Future<void> _doAttendance() async {
     setState(() => _isSubmitting = true);
     try {
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          throw Exception('Izin lokasi ditolak');
-        }
-      }
-
-      Position pos = await Geolocator.getCurrentPosition();
+      await LocationHelper.ensurePermission();
+      // Cari posisi bersamaan dengan kurir memotret
+      final positionFuture = LocationHelper.current()
+          .then<Object>((p) => p, onError: (Object e) => e);
       if (!mounted) return;
 
-      // ✅ Kamera depan + deteksi wajah (tombol foto aktif hanya jika wajah terdeteksi)
-      final XFile? picked = await FaceCaptureScreen.open(context);
-
+      final XFile? picked = await _capture();
       if (picked == null) {
-        setState(() => _isSubmitting = false);
+        if (mounted) setState(() => _isSubmitting = false);
         return;
       }
+
+      final located = await positionFuture;
+      if (located is! Position) throw located;
+      final pos = located;
 
       final raw = await picked.readAsBytes();
       final stamped = await ImageStamp.addTimestamp(
         raw,
-        label: 'ABSENSI KURIR',
-        locationText:
-            'Lat: ${pos.latitude.toStringAsFixed(6)}, Long: ${pos.longitude.toStringAsFixed(6)}',
+        label: widget.kind.stampLabel,
+        locationText: LocationHelper.stampText(pos),
       );
 
       final b64 = base64Encode(stamped);
@@ -85,6 +168,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           'photo': b64,
           'latitude': pos.latitude,
           'longitude': pos.longitude,
+          'type': widget.kind.apiType,
         },
       );
 
@@ -96,8 +180,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _fetchAttendance();
 
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Absensi berhasil dikirim!'),
+          SnackBar(
+              content:
+                  Text('${widget.kind.noun} terkirim, menunggu persetujuan'),
               backgroundColor: Colors.green),
         );
       } else {
@@ -105,8 +190,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Gagal: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text('Gagal: ${e.toString().replaceFirst('Exception: ', '')}')));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -157,9 +243,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          const YellowHeader(
-            title: 'Absensi Kurir',
-            subtitle: 'Foto selfie + lokasi GPS',
+          YellowHeader(
+            title: widget.kind.title,
+            subtitle: widget.kind.subtitle,
           ),
           Expanded(
             child: _loading
@@ -230,9 +316,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Status Absensi Hari Ini',
-                      style: TextStyle(
+                    Text(
+                      'Status ${widget.kind.noun} Hari Ini',
+                      style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textHint,
@@ -278,8 +364,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            const Text('Bukti Foto Absensi',
-                style: TextStyle(
+            Text('Bukti Foto ${widget.kind.noun}',
+                style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
                     color: AppColors.textPrimary)),
@@ -339,7 +425,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       child: CircularProgressIndicator(
                           color: Colors.white, strokeWidth: 2))
                   : const Icon(Icons.refresh_rounded),
-              label: Text(_isSubmitting ? 'Memproses...' : 'Absen Ulang'),
+              label:
+                  Text(_isSubmitting ? 'Memproses...' : widget.kind.retryText),
               style: FilledButton.styleFrom(
                   backgroundColor: AppColors.danger,
                   padding: const EdgeInsets.symmetric(vertical: 16)),
@@ -387,32 +474,31 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   shape: BoxShape.circle,
                   boxShadow: AppColors.glow(AppColors.brandAmber),
                 ),
-                child: const Icon(Icons.how_to_reg_rounded,
-                    size: 42, color: Colors.white),
+                child: Icon(widget.kind.icon, size: 42, color: Colors.white),
               ),
             ),
           ),
           const SizedBox(height: AppSizes.xl),
-          const Text(
-            'Anda Belum Absen Hari Ini',
-            style: TextStyle(
+          Text(
+            widget.kind.emptyTitle,
+            style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
                 color: AppColors.textPrimary),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Pastikan Anda berada di lokasi yang benar.\nSistem akan membuka kamera depan untuk mengambil foto beserta titik koordinat GPS Anda.',
+          Text(
+            widget.kind.emptyText,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
                 fontSize: 13, color: AppColors.textSecondary, height: 1.5),
           ),
           const SizedBox(height: AppSizes.lg),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _hintChip(Icons.camera_front_rounded, 'Kamera depan'),
+              _hintChip(widget.kind.cameraIcon, widget.kind.cameraHint),
               const SizedBox(width: 8),
               _hintChip(Icons.my_location_rounded, 'Lokasi GPS'),
             ],
@@ -436,7 +522,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                             color: Colors.white, strokeWidth: 2))
                     : const Icon(Icons.camera_alt_rounded),
                 label: Text(
-                    _isSubmitting ? 'Memproses...' : 'Buka Kamera & Absen'),
+                    _isSubmitting ? 'Memproses...' : widget.kind.actionText),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.accent,
                   padding: const EdgeInsets.symmetric(vertical: 16),
