@@ -5,6 +5,9 @@ import '../../services/auth_service.dart';
 import '../../widgets/yellow_header.dart';
 import '../../core/constants/app_colors.dart';
 import '../../widgets/loading_state.dart';
+import '../../widgets/app_button.dart';
+import '../../core/utils/avatar_image.dart';
+import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -29,6 +32,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) setState(() => _user = u);
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _openEdit() async {
+    final user = _user;
+    if (user == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => EditProfileScreen(user: user)),
+    );
+    // Muat ulang agar nama & foto terbaru tampil
+    await _load();
   }
 
   @override
@@ -74,6 +88,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const Divider(height: 1),
                         _row(Icons.badge_rounded, 'Role', 'Kurir'),
                       ]),
+                      const SizedBox(height: AppSizes.lg),
+                      AppButton(
+                        label: 'Edit Profil',
+                        icon: Icons.edit_rounded,
+                        onPressed: _user == null ? null : _openEdit,
+                      ),
                     ],
                   ),
           ),
@@ -83,6 +103,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _avatar() {
+    final photo = avatarBytes(_user?.image);
+    if (photo != null) {
+      return Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: AppColors.liftShadow,
+        ),
+        child: CircleAvatar(radius: 48, backgroundImage: MemoryImage(photo)),
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
