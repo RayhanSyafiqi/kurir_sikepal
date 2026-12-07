@@ -130,9 +130,9 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
             DateTime(oldest.date.year, oldest.date.month, oldest.date.day))
         .inDays;
     final pm = paymentMethod ?? 'DAILY';
-    if (pm == 'DAILY' && daysLate > 2) return true;
-    if (pm == 'WEEKLY' && daysLate > 8) return true;
-    if (pm == 'MONTHLY' && daysLate > 15) return true;
+    if (pm == 'DAILY' && daysLate > 3) return true;
+    if (pm == 'WEEKLY' && daysLate > 17) return true;
+    if (pm == 'MONTHLY' && daysLate > 33) return true;
     return false;
   }
 
