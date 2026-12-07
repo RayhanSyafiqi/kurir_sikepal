@@ -10,8 +10,8 @@ import '../../widgets/loading_state.dart';
 import '../../widgets/month_nav_bar.dart';
 import '../../widgets/yellow_header.dart';
 
-/// Performa kurir per bulan. Skor = rata-rata % kehadiran, % tertagih,
-/// dan % bukti kirim (sama dengan dashboard admin).
+/// Performa kurir per bulan. Skor = rata-rata % penjualan (dibanding kurir
+/// tertinggi) dan % tagihan tepat waktu (sama dengan dashboard admin).
 class PerformaScreen extends StatefulWidget {
   const PerformaScreen({super.key});
 
@@ -201,7 +201,7 @@ class _PerformaScreenState extends State<PerformaScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Rata-rata kehadiran, penagihan & bukti kirim',
+                  'Dari penjualan & ketepatan waktu penagihan',
                   style: TextStyle(
                     fontSize: 11,
                     color: Colors.white.withValues(alpha: 0.9),
@@ -248,6 +248,14 @@ class _PerformaScreenState extends State<PerformaScreen> {
       child: Column(
         children: [
           _rateRow(
+            icon: Icons.schedule_rounded,
+            label: 'Tagihan Tepat Waktu',
+            detail: '${p.lateNotes} dari ${p.notes} nota lewat tenggat',
+            rate: p.onTimeRate,
+            color: AppColors.warning,
+          ),
+          const Divider(height: AppSizes.xl),
+          _rateRow(
             icon: Icons.how_to_reg_rounded,
             label: 'Kehadiran',
             detail: '${p.presentDays} dari ${p.assignedDays} hari tugas',
@@ -288,7 +296,7 @@ class _PerformaScreenState extends State<PerformaScreen> {
           _rateRow(
             icon: Icons.photo_camera_rounded,
             label: 'Bukti Kirim',
-            detail: '${p.withProof} dari ${p.orders} order',
+            detail: '${p.withProof} dari ${p.proofOrders} order',
             rate: p.proofRate,
             color: AppColors.purple,
           ),

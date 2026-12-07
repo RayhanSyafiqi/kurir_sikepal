@@ -15,11 +15,15 @@ class Performa {
   final double collected;
   final double deposited;
   final int withProof;
+  final int proofOrders;
+  final int notes;
+  final int lateNotes;
   final int extraCount;
   final double extraSales;
   final double? attendanceRate;
   final double? collectionRate;
   final double? proofRate;
+  final double? onTimeRate;
   final double? score;
 
   Performa({
@@ -36,11 +40,15 @@ class Performa {
     required this.collected,
     required this.deposited,
     required this.withProof,
+    required this.proofOrders,
+    required this.notes,
+    required this.lateNotes,
     required this.extraCount,
     required this.extraSales,
     this.attendanceRate,
     this.collectionRate,
     this.proofRate,
+    this.onTimeRate,
     this.score,
   });
 
@@ -63,11 +71,16 @@ class Performa {
       collected: d('collected'),
       deposited: d('deposited'),
       withProof: i('withProof'),
+      // Server lama belum mengirim `proofOrders` → pakai jumlah order
+      proofOrders: i(j.containsKey('proofOrders') ? 'proofOrders' : 'orders'),
+      notes: i('notes'),
+      lateNotes: i('lateNotes'),
       extraCount: i('extraCount'),
       extraSales: d('extraSales'),
       attendanceRate: p('attendanceRate'),
       collectionRate: p('collectionRate'),
       proofRate: p('proofRate'),
+      onTimeRate: p('onTimeRate'),
       score: p('score'),
     );
   }
