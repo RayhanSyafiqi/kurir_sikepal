@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
@@ -6,6 +8,8 @@ import '../core/constants/app_sizes.dart';
 import '../core/printing/escpos.dart';
 import '../core/printing/nota_builder.dart';
 import '../core/printing/thermal_printer.dart';
+import '../core/storage/token_storage.dart';
+import '../core/utils/formatters.dart';
 import '../models/order_model.dart';
 
 void _snack(BuildContext context, String msg, {bool error = false}) {
@@ -18,17 +22,32 @@ void _snack(BuildContext context, String msg, {bool error = false}) {
 /// Order yang layak dicetak notanya (punya produk), urut nama toko.
 List<Order> printableOrders(Iterable<Order> orders) {
   final list = orders.where((o) => o.items.any((i) => i.quantity > 0)).toList()
-    ..sort((a, b) => (a.store?.name ?? a.name)
-        .toLowerCase()
-        .compareTo((b.store?.name ?? b.name).toLowerCase()));
+    ..sort((a, b) {
+      final byName = (a.store?.name ?? a.name)
+          .toLowerCase()
+          .compareTo((b.store?.name ?? b.name).toLowerCase());
+      return byName != 0 ? byName : a.date.compareTo(b.date);
+    });
   return list;
 }
 
-/// Cetak nota thermal untuk [orders] (satu nota per toko).
+/// Nama kurir yang sedang login (penagih bisa berbeda dari pengirim).
+Future<String?> _loggedInName() async {
+  try {
+    final json = await TokenStorage.getUserJson();
+    return json == null ? null : (jsonDecode(json) as Map)['name']?.toString();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Cetak nota thermal untuk [orders], satu nota per order sebanyak
+/// [NotaType.copies] rangkap (rangkap dari nota yang sama keluar berurutan).
 /// Bila printer belum dipilih, kurir diminta memilih dulu.
 Future<void> printNotas(
   BuildContext context,
   List<Order> orders, {
+  NotaType type = NotaType.delivery,
   String? courierName,
 }) async {
   final docsOrders = printableOrders(orders);
@@ -42,11 +61,18 @@ Future<void> printNotas(
   config ??= await showPrinterPickerSheet(context);
   if (config == null || !context.mounted) return;
 
+  if (type == NotaType.billing) courierName ??= await _loggedInName();
+  if (!context.mounted) return;
+
   final now = DateTime.now();
   final docs = [
     for (final o in docsOrders)
-      NotaBuilder.build(o,
-          width: config.width, courierName: courierName, printedAt: now),
+      for (var copy = 0; copy < type.copies; copy++)
+        NotaBuilder.build(o,
+            type: type,
+            width: config.width,
+            courierName: courierName,
+            printedAt: now),
   ];
 
   final progress = ValueNotifier<int>(0);
@@ -69,7 +95,7 @@ Future<void> printNotas(
               const SizedBox(width: AppSizes.lg),
               Expanded(
                 child: Text(
-                  'Mencetak nota $done/${docs.length}…',
+                  'Mencetak lembar $done/${docs.length}…',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -93,7 +119,10 @@ Future<void> printNotas(
 
   if (!context.mounted) return;
   if (error == null) {
-    _snack(context, '${docs.length} nota berhasil dicetak');
+    _snack(
+        context,
+        '${docsOrders.length} nota berhasil dicetak'
+        '${type.copies > 1 ? ' (${type.copies} rangkap)' : ''}');
   } else {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(error),
@@ -107,10 +136,40 @@ Future<void> printNotas(
   }
 }
 
+/// Tombol bulat 🖨 untuk cetak nota semua toko.
+class PrintAllButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const PrintAllButton({super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 2,
+      shadowColor: const Color(0x331F2937),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: const SizedBox(
+          width: 38,
+          height: 38,
+          child: Tooltip(
+            message: 'Cetak nota semua toko',
+            child:
+                Icon(Icons.print_rounded, size: 20, color: Color(0xFF374151)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Ringkasan sebelum mencetak nota semua toko.
 Future<void> showPrintAllSheet(
   BuildContext context, {
   required List<Order> orders,
+  NotaType type = NotaType.delivery,
   String? courierName,
 }) async {
   final list = printableOrders(orders);
@@ -118,16 +177,17 @@ Future<void> showPrintAllSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _PrintAllSheet(orders: list),
+    builder: (_) => _PrintAllSheet(orders: list, type: type),
   );
   if (go == true && context.mounted) {
-    await printNotas(context, list, courierName: courierName);
+    await printNotas(context, list, type: type, courierName: courierName);
   }
 }
 
 class _PrintAllSheet extends StatefulWidget {
   final List<Order> orders;
-  const _PrintAllSheet({required this.orders});
+  final NotaType type;
+  const _PrintAllSheet({required this.orders, required this.type});
 
   @override
   State<_PrintAllSheet> createState() => _PrintAllSheetState();
@@ -154,16 +214,27 @@ class _PrintAllSheetState extends State<_PrintAllSheet> {
     final orders = widget.orders;
     final pcs = orders.fold<int>(
         0, (s, o) => s + o.items.fold<int>(0, (a, i) => a + i.quantity));
+    final billing = widget.type == NotaType.billing;
+    final copies = widget.type.copies;
 
     return _SheetFrame(
       title: 'Cetak Nota',
-      subtitle: 'Satu nota per toko, dicetak berurutan',
+      subtitle: billing
+          ? 'Nota penagihan, $copies lembar per nota'
+          : 'Nota pengiriman, $copies rangkap per toko',
       children: [
         Row(
           children: [
-            _Stat(label: 'TOKO', value: '${orders.length}'),
+            _Stat(label: billing ? 'NOTA' : 'TOKO', value: '${orders.length}'),
             const SizedBox(width: AppSizes.sm),
-            _Stat(label: 'TOTAL PRODUK', value: '$pcs pcs'),
+            if (billing)
+              _Stat(
+                label: 'TOTAL TAGIHAN',
+                value: Formatters.currency(
+                    orders.fold<double>(0, (s, o) => s + o.totalAmount)),
+              )
+            else
+              _Stat(label: 'TOTAL PRODUK', value: '$pcs pcs'),
           ],
         ),
         const SizedBox(height: AppSizes.md),
@@ -187,15 +258,29 @@ class _PrintAllSheetState extends State<_PrintAllSheet> {
                             fontSize: 12, color: AppColors.textHint)),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        (o.store?.name ?? o.name).toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w700),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (o.store?.name ?? o.name).toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                          // Total tagihan masih bisa berkurang
+                          if (billing && !o.isPaid && !o.isSisaReported)
+                            const Text(
+                              'Sisa belum dilaporkan',
+                              style: TextStyle(
+                                  fontSize: 10, color: Color(0xFFF57C00)),
+                            ),
+                        ],
                       ),
                     ),
-                    Text('$q pcs',
+                    const SizedBox(width: 8),
+                    Text(
+                        billing ? Formatters.currency(o.totalAmount) : '$q pcs',
                         style: const TextStyle(
                             fontSize: 12, color: AppColors.textSecondary)),
                   ],
@@ -221,7 +306,8 @@ class _PrintAllSheetState extends State<_PrintAllSheet> {
             ),
             icon: const Icon(Icons.print_rounded),
             label: Text(
-              'Cetak ${orders.length} Nota',
+              'Cetak ${orders.length} Nota'
+              '${copies > 1 ? ' ($copies Rangkap)' : ''}',
               style: const TextStyle(fontWeight: FontWeight.w900),
             ),
           ),

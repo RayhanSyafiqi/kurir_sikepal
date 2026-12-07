@@ -1,14 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart' show Position;
 // import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_sizes.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/image_picker_helper.dart';
 import '../../core/utils/image_stamp.dart';
-import '../../core/utils/location_helper.dart';
 import '../../models/extra_order_model.dart';
 import '../../services/extra_order_service.dart';
 import '../../widgets/status_badge.dart';
@@ -46,97 +44,6 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  // ============ BUKTI KIRIM ============
-  Future<void> _captureDeliveryProof() async {
-    // Titik koordinat bukti kirim
-    try {
-      await LocationHelper.ensurePermission();
-    } catch (e) {
-      _snack(e.toString());
-      return;
-    }
-    final positionFuture = LocationHelper.current()
-        .then<Position?>((p) => p, onError: (_) => null);
-
-    if (!mounted) return;
-    final picked = await ImagePickerHelper.pickImage(context);
-    if (picked == null) return;
-
-    setState(() => _saving = true);
-    try {
-      final position = await positionFuture;
-      if (position == null) {
-        _snack('Lokasi belum terdeteksi. Pindah ke tempat terbuka lalu '
-            'foto ulang.');
-        return;
-      }
-      final raw = await picked.readAsBytes();
-      final stamped = await ImageStamp.addTimestamp(
-        raw,
-        label: 'BUKTI PENGIRIMAN (EXTRA)',
-        locationText: LocationHelper.stampText(position),
-      );
-
-      if (stamped.length > 2 * 1024 * 1024) {
-        _snack('Gambar terlalu besar');
-        return;
-      }
-
-      final b64 = base64Encode(stamped);
-      await ExtraOrderService.updateDelivery(
-        _order!.id,
-        deliveryProof: b64,
-      );
-      await _load();
-      _snack('Bukti pengiriman terkirim');
-    } catch (e) {
-      _snack('Gagal: $e');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _completeOrder() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        ),
-        title: const Text('Selesaikan Order'),
-        content: const Text('Yakin tandai order ini sebagai COMPLETED?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF2E7D32),
-            ),
-            child: const Text('Selesai'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-
-    setState(() => _saving = true);
-    try {
-      await ExtraOrderService.updateDelivery(
-        _order!.id,
-        status: 'COMPLETED',
-      );
-      await _load();
-      _snack('Order diselesaikan');
-    } catch (e) {
-      _snack('Gagal: $e');
-    } finally {
-      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -347,7 +254,7 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
         ],
       ),
       bottomNavigationBar:
-          (_order != null && _order!.isEditable) ? _buildActions() : null,
+          (_order != null && _order!.canPay) ? _buildActions() : null,
     );
   }
 
@@ -400,7 +307,7 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      StatusBadge(status: o.status),
+                      StatusBadge(status: o.displayStatus),
                     ],
                   ),
                 ),
@@ -446,8 +353,8 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
 
           // Pengiriman
           _card(
-            'Pengiriman',
-            Icons.local_shipping_rounded,
+            'Rincian',
+            Icons.receipt_long_rounded,
             const Color(0xFF1976D2),
             [
               _infoRow('Total Qty', '${o.totalQuantity} pcs'),
@@ -500,38 +407,27 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
           ),
           const SizedBox(height: AppSizes.md),
 
-          // Bukti Kirim
-          _card(
-            'Bukti Pengiriman',
-            Icons.photo_camera_rounded,
-            const Color(0xFFF57C00),
-            [
-              if (o.deliveryProofAt != null)
-                _infoRow(
-                  'Waktu',
-                  DateFormat('dd MMM yyyy • HH:mm', 'id_ID')
-                      .format(o.deliveryProofAt!),
-                ),
-              if (o.hasDeliveryProof)
+          // Bukti kirim (hanya ada di data lama)
+          if (o.hasDeliveryProof) ...[
+            _card(
+              'Bukti Pengiriman',
+              Icons.photo_camera_rounded,
+              const Color(0xFFF57C00),
+              [
+                if (o.deliveryProofAt != null)
+                  _infoRow(
+                    'Waktu',
+                    DateFormat('dd MMM yyyy • HH:mm', 'id_ID')
+                        .format(o.deliveryProofAt!),
+                  ),
                 Padding(
                   padding: const EdgeInsets.only(top: AppSizes.sm),
                   child: _buildProofImage(o.deliveryProof!),
-                )
-              else
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Belum ada foto bukti pengiriman',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontStyle: FontStyle.italic,
-                      color: Color(0xFF9CA3AF),
-                    ),
-                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: AppSizes.md),
+              ],
+            ),
+            const SizedBox(height: AppSizes.md),
+          ],
 
           // Produk
           if (o.items.isNotEmpty)
@@ -709,7 +605,6 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
   }
 
   Widget _buildActions() {
-    final o = _order!;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -725,113 +620,25 @@ class _ExtraOrderDetailScreenState extends State<ExtraOrderDetailScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.all(AppSizes.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!o.isPaid)
-                Row(
-                  children: [
-                    Expanded(
-                      child: _actionButton(
-                        icon: Icons.account_balance_wallet,
-                        label: 'Bayar',
-                        color: const Color(0xFF2E7D32),
-                        onTap: _saving ? null : _choosePaymentMethod,
-                      ),
-                    ),
-                    const SizedBox(width: AppSizes.sm),
-                    Expanded(
-                      child: _actionButton(
-                        icon: Icons.camera_alt,
-                        label: 'Bukti Kirim',
-                        color: const Color(0xFFF57C00),
-                        outlined: true,
-                        onTap: _saving ? null : _captureDeliveryProof,
-                      ),
-                    ),
-                  ],
-                )
-              else ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: _actionButton(
-                        icon: Icons.camera_alt,
-                        label: o.hasDeliveryProof
-                            ? 'Ganti Bukti Kirim'
-                            : 'Bukti Kirim',
-                        color: const Color(0xFFF57C00),
-                        outlined: true,
-                        onTap: _saving ? null : _captureDeliveryProof,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: AppSizes.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: _actionButton(
-                      icon: Icons.done_all,
-                      label: 'Selesaikan',
-                      color: const Color(0xFF7B1FA2),
-                      onTap: _saving ? null : _completeOrder,
-                    ),
-                  ),
-                ],
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _saving ? null : _choosePaymentMethod,
+              icon: const Icon(Icons.account_balance_wallet, size: 18),
+              label: const Text(
+                'Bayar',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
               ),
-            ],
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF2E7D32),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _actionButton({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required VoidCallback? onTap,
-    bool outlined = false,
-  }) {
-    if (outlined) {
-      return OutlinedButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon, size: 18),
-        label: Text(
-          label,
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: color,
-          side: BorderSide(color: color.withValues(alpha: 0.4)),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-          ),
-        ),
-      );
-    }
-    return FilledButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      label: Text(
-        label,
-        style: const TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
-        ),
-      ),
-      style: FilledButton.styleFrom(
-        backgroundColor: color,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusMd),
         ),
       ),
     );

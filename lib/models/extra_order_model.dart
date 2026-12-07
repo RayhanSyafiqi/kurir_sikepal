@@ -76,7 +76,14 @@ class ExtraOrder {
   }
 
   bool get isPaid => paymentStatus == 'PAID' || paymentStatus == 'VERIFIED';
-  bool get isEditable => status != 'COMPLETED' && status != 'CANCELLED';
+  bool get isCancelled => status == 'CANCELLED';
+
+  /// Extra order = pembelian langsung di jalan, jadi selalu selesai begitu
+  /// dibuat (termasuk data lama yang statusnya masih DELIVERED).
+  String get displayStatus => isCancelled ? 'CANCELLED' : 'COMPLETED';
+
+  /// Pembayaran masih bisa dicatat walau order sudah selesai.
+  bool get canPay => !isPaid && !isCancelled;
   bool get hasDeliveryProof =>
       deliveryProof != null && deliveryProof!.isNotEmpty;
   bool get hasPaymentProof => paymentProof != null && paymentProof!.isNotEmpty;

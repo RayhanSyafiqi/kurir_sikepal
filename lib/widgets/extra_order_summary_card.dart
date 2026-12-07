@@ -86,7 +86,7 @@ class ExtraOrderSummaryCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _deliveryStatusBadge(),
+                  _statusBadge(),
                 ],
               ),
               const SizedBox(height: 10),
@@ -106,7 +106,7 @@ class ExtraOrderSummaryCard extends StatelessWidget {
                   null,
                 ),
 
-              // ============ PRODUK DIKIRIM ============
+              // ============ PRODUK TERJUAL ============
               const SizedBox(height: 4),
               Divider(color: Colors.grey.shade200, height: 1),
               const SizedBox(height: 10),
@@ -163,7 +163,7 @@ class ExtraOrderSummaryCard extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             const Text(
-              'PRODUK DIKIRIM',
+              'PRODUK TERJUAL',
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
@@ -227,7 +227,27 @@ class ExtraOrderSummaryCard extends StatelessWidget {
                 color: Color(0xFF6B7280),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                order.isCancelled
+                    ? ''
+                    : order.isPaid
+                        ? 'LUNAS'
+                        : 'BELUM DIBAYAR',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: order.isPaid
+                      ? const Color(0xFF2E7D32)
+                      : const Color(0xFFDC2626),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             Text(
               Formatters.currency(order.totalAmount),
               style: const TextStyle(
@@ -243,38 +263,18 @@ class ExtraOrderSummaryCard extends StatelessWidget {
   }
 
   // ============ STATUS BADGE ============
-  Widget _deliveryStatusBadge() {
-    final status = order.status;
-
-    if (status == 'COMPLETED') {
-      return _badgePill(
-        'SUDAH KIRIM',
-        const Color(0xFF2E7D32),
-        Icons.check_circle,
-      );
-    }
-
-    if (status == 'CANCELLED') {
+  Widget _statusBadge() {
+    if (order.isCancelled) {
       return _badgePill(
         'DIBATALKAN',
         const Color(0xFF616161),
         Icons.cancel,
       );
     }
-
-    if (status == 'DRAFT') {
-      return _badgePill(
-        'DRAFT',
-        const Color(0xFF1976D2),
-        Icons.edit_note,
-      );
-    }
-
-    // DELIVERED
     return _badgePill(
-      'PERLU DIKIRIM',
-      const Color(0xFFF57C00),
-      Icons.local_shipping_rounded,
+      'SELESAI',
+      const Color(0xFF2E7D32),
+      Icons.check_circle,
     );
   }
 

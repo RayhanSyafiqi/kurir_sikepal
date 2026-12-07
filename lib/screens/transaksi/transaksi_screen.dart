@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/printing/nota_builder.dart';
 import '../../models/order_model.dart';
 import '../../models/store_model.dart';
 import '../../models/user_model.dart';
@@ -14,6 +15,7 @@ import '../../widgets/yellow_header.dart';
 import '../../widgets/loading_state.dart';
 import '../../widgets/date_nav_bar.dart';
 import '../../widgets/store_search.dart';
+import '../../widgets/nota_print.dart';
 
 class TransaksiScreen extends StatefulWidget {
   const TransaksiScreen({super.key});
@@ -84,7 +86,9 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
       if (mounted) {
         setState(() {
           _user = results[0] as User;
-          _dayOrders = results[1] as List<Order>;
+          _dayOrders = (results[1] as List<Order>)
+              .where((o) => o.status != 'CANCELLED')
+              .toList();
           _allUnpaidOrders =
               _dayOrders.where((o) => o.paymentStatus == 'UNPAID').toList();
           _paidOrders = _dayOrders.where((o) => o.isPaid).toList();
@@ -141,6 +145,14 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
   // ============ RINGKASAN ============
   List<Order> get _deliveredUnpaidOrders =>
       _allUnpaidOrders.where(_isDelivered).toList();
+
+  /// Nota yang bisa dicetak untuk penagihan: sudah dikirim atau lunas.
+  List<Order> get _billableOrders =>
+      _dayOrders.where((o) => _isDelivered(o) || o.isPaid).toList();
+
+  /// Real kirim = qty yang benar-benar terkirim pada tanggal ini.
+  int get _realShippedQty =>
+      _billableOrders.fold(0, (s, o) => s + o.shippedQuantity);
 
   int get _warningStoresCount =>
       _stores.where((s) => _isStoreWarning(s.id, s.paymentMethod)).length;
@@ -223,7 +235,8 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                   TransaksiSummaryCard(
                     user: _user,
                     collectedNota: _paidOrders.length,
-                    uncollectedNota: _deliveredUnpaidOrders.length,
+                    totalNota: _dayOrders.length,
+                    realShippedQty: _realShippedQty,
                     warningStores: _warningStoresCount,
                     returQty: _totalReturQty,
                     collectedAmount: _collectedAmount,
@@ -376,6 +389,17 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
             count: _deliveredUnpaidOrders.length,
             isWarning: warning > 0,
           ),
+          if (printableOrders(_billableOrders).isNotEmpty) ...[
+            const SizedBox(width: 8),
+            PrintAllButton(
+              onTap: () => showPrintAllSheet(
+                context,
+                orders: _billableOrders,
+                type: NotaType.billing,
+                courierName: _user?.name,
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           SearchToggleButton(active: _searching, onTap: _toggleSearch),
         ],

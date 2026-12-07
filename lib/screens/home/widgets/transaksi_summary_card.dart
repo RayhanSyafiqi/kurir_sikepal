@@ -9,8 +9,11 @@ class TransaksiSummaryCard extends StatelessWidget {
   /// Nota yang sudah ditagih (lunas).
   final int collectedNota;
 
-  /// Nota yang sudah dikirim tapi belum ditagih.
-  final int uncollectedNota;
+  /// Jumlah semua nota pada tanggal ini.
+  final int totalNota;
+
+  /// Qty yang benar-benar terkirim pada tanggal ini (default: kemarin).
+  final int realShippedQty;
 
   /// Jumlah toko yang melewati tenggat pembayaran.
   final int warningStores;
@@ -28,7 +31,8 @@ class TransaksiSummaryCard extends StatelessWidget {
     super.key,
     required this.user,
     required this.collectedNota,
-    required this.uncollectedNota,
+    required this.totalNota,
+    required this.realShippedQty,
     required this.warningStores,
     required this.returQty,
     required this.collectedAmount,
@@ -61,7 +65,23 @@ class TransaksiSummaryCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _tagihanCard(),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _tagihanCard()),
+                const SizedBox(width: AppSizes.sm + 2),
+                Expanded(
+                  child: _countCard(
+                    title: 'REAL KIRIM',
+                    value: realShippedQty,
+                    suffix: 'pcs',
+                    color: _green,
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: AppSizes.sm + 2),
           IntrinsicHeight(
             child: Row(
@@ -97,8 +117,7 @@ class TransaksiSummaryCard extends StatelessWidget {
 
   // ============ TAGIHAN ============
   Widget _tagihanCard() {
-    final total = collectedNota + uncollectedNota;
-    final pct = total == 0 ? 0.0 : collectedNota / total;
+    final pct = totalNota == 0 ? 0.0 : collectedNota / totalNota;
     return _whiteBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,11 +147,11 @@ class TransaksiSummaryCard extends StatelessWidget {
                     ),
                   ),
                   TextSpan(
-                    text: '$uncollectedNota',
-                    style: TextStyle(
+                    text: '$totalNota',
+                    style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
-                      color: uncollectedNota > 0 ? _red : _muted,
+                      color: Color(0xFF111827),
                     ),
                   ),
                   const TextSpan(

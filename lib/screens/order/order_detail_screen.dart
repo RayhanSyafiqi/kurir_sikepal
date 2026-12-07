@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/printing/nota_builder.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/image_stamp.dart';
 import '../../core/utils/invoice_generator.dart';
@@ -284,10 +285,25 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 : 'Memuat...',
             trailing: _order == null
                 ? null
-                : IconButton(
+                : PopupMenuButton<NotaType>(
                     tooltip: 'Cetak nota (printer thermal)',
-                    onPressed: () => printNotas(context, [_order!]),
                     icon: const Icon(Icons.print_rounded, color: Colors.white),
+                    onSelected: (type) =>
+                        printNotas(context, [_order!], type: type),
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: NotaType.delivery,
+                        child: Text('Nota Pengiriman (2 rangkap)'),
+                      ),
+                      // Tagihan baru pasti setelah sisa dilaporkan
+                      PopupMenuItem(
+                        value: NotaType.billing,
+                        enabled: _order!.isSisaReported || _order!.isPaid,
+                        child: Text(_order!.isSisaReported || _order!.isPaid
+                            ? 'Nota Penagihan'
+                            : 'Nota Penagihan (isi sisa dulu)'),
+                      ),
+                    ],
                   ),
           ),
           Expanded(

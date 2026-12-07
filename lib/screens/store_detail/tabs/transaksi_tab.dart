@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/printing/nota_builder.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/image_picker_helper.dart';
 import '../../../core/utils/image_stamp.dart';
 import '../../../core/utils/invoice_generator.dart';
 import '../../../models/order_model.dart';
 import '../../../services/order_service.dart';
+import '../../../widgets/nota_print.dart';
 import '../widgets/sisa_sheets.dart';
 import '../../order/order_detail_screen.dart'; // ✅ PASTIKAN BARIS INI ADA
 
@@ -138,6 +140,10 @@ class _TransaksiTabState extends State<TransaksiTab> {
     setState(() => _selectedIds.add(order.id));
     _load();
   }
+
+  /// Cetak nota penagihan (printer thermal), satu lembar per nota.
+  Future<void> _printBilling(List<Order> orders) =>
+      printNotas(context, orders, type: NotaType.billing);
 
   Future<void> _processBulkPayment() async {
     if (_selectedIds.isEmpty) return;
@@ -309,6 +315,21 @@ class _TransaksiTabState extends State<TransaksiTab> {
                 ),
               ),
               const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _printBilling(paidOrders);
+                  },
+                  icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                  label: const Text('Cetak Nota Penagihan'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF7043),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -923,6 +944,16 @@ class _TransaksiTabState extends State<TransaksiTab> {
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  onPressed: _bulkProcessing
+                      ? null
+                      : () => _printBilling(_all
+                          .where((o) => _selectedIds.contains(o.id))
+                          .toList()),
+                  icon:
+                      const Icon(Icons.print_rounded, color: Color(0xFFFF7043)),
+                  tooltip: 'Cetak nota penagihan',
                 ),
                 FilledButton.icon(
                   onPressed: _bulkProcessing ? null : _processBulkPayment,

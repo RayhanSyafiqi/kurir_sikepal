@@ -8,6 +8,8 @@ import 'package:kurir_sikepal_app/core/printing/nota_builder.dart';
 import 'package:kurir_sikepal_app/core/utils/image_stamp.dart';
 import 'package:kurir_sikepal_app/main.dart';
 import 'package:kurir_sikepal_app/models/order_model.dart';
+import 'package:kurir_sikepal_app/widgets/nota_print.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Ambil baris teks yang tercetak (buang perintah ESC/POS).
 List<String> _lines(List<int> bytes) {
@@ -25,7 +27,7 @@ List<String> _lines(List<int> bytes) {
   return ascii.decode(out).split('\n');
 }
 
-Order _order() => Order.fromJson({
+Order _order({int sisa = 0, int total = 175000}) => Order.fromJson({
       'id': 'ckxyzorder12345678',
       'date': '2026-12-03T00:00:00.000Z',
       'status': 'DRAFT',
@@ -34,7 +36,8 @@ Order _order() => Order.fromJson({
       'totalQuantity': 25,
       'shippedQuantity': 25,
       'price': 7000,
-      'totalAmount': 175000,
+      'totalAmount': total,
+      'sisaQuantity': sisa,
       'remaining': 0,
       'paymentStatus': 'UNPAID',
       'store': {'id': 's1', 'name': 'SDN Cibinong 01 Kabupaten Bogor'},
@@ -68,13 +71,46 @@ void main() {
     expect(EscPos.encode('é'), [0x3F]);
   });
 
-  test('Nota 58mm: isi seperti invoice & tidak melebihi lebar', () {
+  test('Nota pengiriman: harga satuan & total kirim, tanpa total harga', () {
+    expect(NotaType.delivery.copies, 2);
+    final lines = _lines(NotaBuilder.build(_order(), width: 32));
+    final text = lines.join('\n');
+    expect(text, contains('NOTA PENGIRIMAN'));
+    expect(text, contains('@ Rp 7.000'));
+    expect(
+        lines.any((l) => l.startsWith('TOTAL KIRIM') && l.endsWith('25 pcs')),
+        isTrue);
+    for (final gone in ['175.000', '105.000', '70.000', 'Penerima', '(...']) {
+      expect(text, isNot(contains(gone)));
+    }
+    for (final l in lines) {
+      expect(l.length, lessThanOrEqualTo(32), reason: l);
+    }
+  });
+
+  test('Nota penagihan: sisa memotong total tagihan', () {
+    final lines = _lines(NotaBuilder.build(_order(sisa: 5, total: 140000),
+        type: NotaType.billing, width: 32));
+    expect(
+        lines
+            .any((l) => l.startsWith('Sisa 5 pcs') && l.endsWith('-Rp 35.000')),
+        isTrue);
+    expect(lines.any((l) => l.startsWith('TOTAL') && l.endsWith('Rp 140.000')),
+        isTrue);
+    expect(lines.join(), isNot(contains('Penyesuaian')));
+  });
+
+  test('Nota penagihan 58mm: isi seperti invoice & tidak melebihi lebar', () {
     final lines = _lines(NotaBuilder.build(_order(),
-        width: 32, courierName: 'Budi', printedAt: DateTime(2026, 12, 3)));
+        type: NotaType.billing,
+        width: 32,
+        courierName: 'Budi',
+        printedAt: DateTime(2026, 12, 3)));
     final text = lines.join('\n');
 
     expect(text, contains('SIKEPAL APP'));
-    expect(text, contains('NOTA PENGIRIMAN'));
+    expect(text, contains('NOTA PENAGIHAN'));
+    expect(text, isNot(contains('Penerima')));
     expect(text, contains('Kurir : Budi'));
     expect(text, contains('SDN CIBINONG 01'));
     // Urutan produk mengikuti aplikasi: Tuna Pedas sebelum Ayam Pedas
@@ -103,8 +139,33 @@ void main() {
     expect(ImageStamp.zoneLabel, contains('WIB'));
   });
 
-  testWidgets('Tombol bawah tidak tertutup tombol navigasi HP',
+  testWidgets('Cetak semua nota penagihan menampilkan total tagihan',
       (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => PrintAllButton(
+            onTap: () => showPrintAllSheet(context,
+                orders: [_order(), _order(sisa: 5, total: 140000)],
+                type: NotaType.billing),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.byType(PrintAllButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TOTAL TAGIHAN'), findsOneWidget);
+    expect(find.textContaining('315.000'), findsOneWidget);
+    expect(find.text('Cetak 2 Nota'), findsOneWidget);
+    expect(find.text('Sisa belum dilaporkan'), findsNWidgets(2));
+  });
+
+  testWidgets('Tombol bawah tidak tertutup tombol navigasi HP', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     tester.view.viewPadding = const FakeViewPadding(bottom: 144); // 48dp

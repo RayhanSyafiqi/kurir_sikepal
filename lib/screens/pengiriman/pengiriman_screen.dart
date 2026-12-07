@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../models/extra_order_model.dart';
 import '../../models/order_model.dart';
 import '../../models/product_model.dart';
 import '../../models/store_model.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
+import '../../services/extra_order_service.dart';
 import '../../services/order_service.dart';
 import '../../services/product_service.dart';
 import '../../services/store_service.dart';
@@ -17,6 +19,8 @@ import '../../widgets/loading_state.dart';
 import '../../widgets/date_nav_bar.dart';
 import '../../widgets/store_search.dart';
 import '../../widgets/nota_print.dart';
+import '../../widgets/extra_order_summary_card.dart';
+import '../extra_order/extra_order_detail_screen.dart';
 import '../order/create_order_sheet.dart';
 import '../order/extra_order_sheet.dart';
 
@@ -33,6 +37,9 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
   List<Order> _todayOrders = [];
   List<Product> _products = [];
   List<Store> _stores = [];
+
+  /// Extra order (di luar rute) pada tanggal terpilih.
+  List<ExtraOrder> _extraOrders = [];
 
   // ✅ BARU: tanggal yang sedang dilihat (default: hari ini)
   DateTime _selectedDate = DateTime.now();
@@ -108,14 +115,23 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
         OrderService.getAll(startDate: start, endDate: end, limit: 200),
         ProductService.getAll(limit: 200),
         StoreService.getAll(limit: 500, date: d),
+        // Gagal memuat extra order tidak boleh menggagalkan daftar toko
+        ExtraOrderService.getAll(startDate: d, endDate: d)
+            .catchError((_) => <ExtraOrder>[]),
       ]);
 
       if (mounted) {
         setState(() {
           _user = results[0] as User;
-          _todayOrders = results[1] as List<Order>;
           _products = results[2] as List<Product>;
           _stores = results[3] as List<Store>;
+          _extraOrders = results[4] as List<ExtraOrder>;
+          // Hanya order toko yang dipilih admin di Penugasan Harian, agar
+          // ringkasan produk & cetak nota sama dengan daftar toko
+          final storeIds = _stores.map((s) => s.id).toSet();
+          _todayOrders = (results[1] as List<Order>)
+              .where((o) => storeIds.contains(o.store?.id))
+              .toList();
         });
       }
     } catch (e) {
@@ -178,26 +194,25 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
   double get _dailyPerformance =>
       _stores.isEmpty ? 0.0 : (_deliveredStores / _stores.length) * 100;
 
-  List<Store> get _sortedStores {
-    final list = [..._stores];
-    list.sort((a, b) {
-      final oa = _findTodayOrderForStore(a.id);
-      final ob = _findTodayOrderForStore(b.id);
-      final aDone = oa != null && _isDone(oa);
-      final bDone = ob != null && _isDone(ob);
-      if (aDone == bDone) {
-        return (a.name ?? '').compareTo(b.name ?? '');
-      }
-      return aDone ? 1 : -1;
-    });
-    return list;
+  bool _isStoreDone(Store s) {
+    final order = _findTodayOrderForStore(s.id);
+    return order != null && _isDone(order);
   }
 
+  /// Toko sesuai pencarian, urut nama.
   List<Store> get _visibleStores {
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return _sortedStores;
-    return _sortedStores
+    return _stores
         .where((s) => (s.name ?? '').toLowerCase().contains(q))
+        .toList()
+      ..sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+  }
+
+  List<ExtraOrder> get _visibleExtraOrders {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _extraOrders;
+    return _extraOrders
+        .where((o) => (o.customerName ?? '').toLowerCase().contains(q))
         .toList();
   }
 
@@ -401,6 +416,10 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
   @override
   Widget build(BuildContext context) {
     final isToday = _isSameDay(_selectedDate, DateTime.now());
+    final visible = _visibleStores;
+    final pending = visible.where((s) => !_isStoreDone(s)).toList();
+    final done = visible.where(_isStoreDone).toList();
+    final extras = _visibleExtraOrders;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7FB),
@@ -474,7 +493,7 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                         ),
                         if (printableOrders(_todayOrders).isNotEmpty) ...[
                           const SizedBox(width: 8),
-                          _PrintButton(
+                          PrintAllButton(
                             onTap: () => showPrintAllSheet(
                               context,
                               orders: _todayOrders,
@@ -500,41 +519,48 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
                       }),
                     ),
                   const SizedBox(height: AppSizes.md),
-                  if (_stores.isEmpty)
+                  if (_stores.isEmpty && _extraOrders.isEmpty)
                     const _EmptyState(
                       icon: Icons.store_mall_directory_outlined,
                       title: 'Belum ada toko',
                       message:
                           'Tidak ada toko yang dijadwalkan pada tanggal ini.',
                     )
-                  else if (_visibleStores.isEmpty)
+                  else if (visible.isEmpty && extras.isEmpty)
                     _EmptyState(
                       icon: Icons.search_off_rounded,
                       title: 'Toko tidak ditemukan',
                       message: 'Tidak ada toko dengan nama "${_query.trim()}".',
                     )
-                  else
-                    ..._visibleStores.map((store) {
-                      final order = _findTodayOrderForStore(store.id);
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                            AppSizes.lg, 0, AppSizes.lg, AppSizes.md),
-                        child: StoreSummaryCard(
-                          store: store,
-                          todayOrder: order,
-                          onTap: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => StoreDetailScreen(
-                                    store: store, mode: 'DELIVERY'),
-                              ),
-                            );
-                            _load();
-                          },
-                        ),
-                      );
-                    }),
+                  else ...[
+                    if (pending.isNotEmpty) ...[
+                      _GroupLabel(
+                        text: 'BELUM DIKIRIM',
+                        count: pending.length,
+                        icon: Icons.local_shipping_rounded,
+                        color: const Color(0xFFF57C00),
+                      ),
+                      ...pending.map(_storeTile),
+                    ],
+                    if (extras.isNotEmpty) ...[
+                      _GroupLabel(
+                        text: 'EXTRA ORDER',
+                        count: extras.length,
+                        icon: Icons.flash_on_rounded,
+                        color: const Color(0xFF7B1FA2),
+                      ),
+                      ...extras.map(_extraTile),
+                    ],
+                    if (done.isNotEmpty) ...[
+                      _GroupLabel(
+                        text: 'SUDAH DIKIRIM',
+                        count: done.length,
+                        icon: Icons.check_circle_rounded,
+                        color: const Color(0xFF16A34A),
+                      ),
+                      ...done.map(_storeTile),
+                    ],
+                  ],
                 ],
               ),
             ),
@@ -553,6 +579,32 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
             )
           : null,
     );
+  }
+
+  Widget _storeTile(Store store) => Padding(
+        padding:
+            const EdgeInsets.fromLTRB(AppSizes.lg, 0, AppSizes.lg, AppSizes.md),
+        child: StoreSummaryCard(
+          store: store,
+          todayOrder: _findTodayOrderForStore(store.id),
+          onTap: () => _openThenReload(
+              StoreDetailScreen(store: store, mode: 'DELIVERY')),
+        ),
+      );
+
+  Widget _extraTile(ExtraOrder order) => Padding(
+        padding:
+            const EdgeInsets.fromLTRB(AppSizes.lg, 0, AppSizes.lg, AppSizes.md),
+        child: ExtraOrderSummaryCard(
+          order: order,
+          onTap: () =>
+              _openThenReload(ExtraOrderDetailScreen(orderId: order.id)),
+        ),
+      );
+
+  Future<void> _openThenReload(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _load();
   }
 
   Widget _sectionHeader({
@@ -594,30 +646,55 @@ class _PengirimanScreenState extends State<PengirimanScreen> {
   }
 }
 
-/// Tombol bulat 🖨 untuk cetak nota semua toko.
-class _PrintButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _PrintButton({required this.onTap});
+/// Penanda kelompok di daftar Pengiriman (belum dikirim / extra / sudah).
+class _GroupLabel extends StatelessWidget {
+  final String text;
+  final int count;
+  final IconData icon;
+  final Color color;
+
+  const _GroupLabel({
+    required this.text,
+    required this.count,
+    required this.icon,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: const CircleBorder(),
-      elevation: 2,
-      shadowColor: const Color(0x331F2937),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: const SizedBox(
-          width: 38,
-          height: 38,
-          child: Tooltip(
-            message: 'Cetak nota semua toko',
-            child:
-                Icon(Icons.print_rounded, size: 20, color: Color(0xFF374151)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSizes.lg, AppSizes.sm, AppSizes.lg, AppSizes.md),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 6),
+                Text(
+                  '$text ($count)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Divider(color: color.withValues(alpha: 0.3), thickness: 1),
+          ),
+        ],
       ),
     );
   }

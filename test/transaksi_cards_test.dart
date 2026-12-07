@@ -32,7 +32,8 @@ void main() {
       const TransaksiSummaryCard(
         user: null,
         collectedNota: 3,
-        uncollectedNota: 7,
+        totalNota: 7,
+        realShippedQty: 120,
         warningStores: 2,
         returQty: 5,
         collectedAmount: 150000,
@@ -41,6 +42,8 @@ void main() {
     );
 
     expect(find.text('3 / 7 nota', findRichText: true), findsOneWidget);
+    expect(find.text('REAL KIRIM'), findsOneWidget);
+    expect(find.text('120 pcs', findRichText: true), findsOneWidget);
     expect(find.text('tertagih / belum tertagih'), findsNothing);
     expect(find.text('retur semua toko'), findsNothing);
     expect(find.text('TGK KEMARIN'), findsNothing);
